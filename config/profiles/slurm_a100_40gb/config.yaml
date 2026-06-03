@@ -1,0 +1,24 @@
+cluster: >
+  sbatch
+  --partition=gpu_a100_40gb
+  --account=gpu_kir.prj
+  --gres=gpu:{resources.gpu}
+  --cpus-per-task={resources.cpus}
+  --mem={resources.mem_mb}M
+  --time={resources.runtime}
+  --output=slurm_logs/%j_%r.out
+  --error=slurm_logs/%j_%r.err
+  --job-name={rule}_{wildcards}
+
+jobs: 20
+restart-times: 1
+max-jobs-per-second: 5
+max-status-checks-per-second: 5
+latency-wait: 60
+rerun-incomplete: true
+
+default-resources:
+  - gpu=1
+  - cpus=8
+  - mem_mb=32000
+  - runtime="02:00:00"

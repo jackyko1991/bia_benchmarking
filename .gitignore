@@ -1,0 +1,37 @@
+# Data - stored on scratch, not in repo
+data/raw/
+data/processed/
+*.tif
+*.tiff
+*.h5
+*.hdf5
+*.zarr
+*.npy
+*.npz
+
+# Model weights
+*.pth
+*.pt
+*.ckpt
+*.pkl
+models/
+
+# Logs
+slurm_logs/*.out
+slurm_logs/*.err
+*.log
+__pycache__/
+*.pyc
+*.pyo
+.ipynb_checkpoints/
+
+# Pixi environments
+.pixi/
+
+# Results CSVs and figures ARE tracked
+!results/**/*.csv
+!figures/**/*.png
+
+# Scratch / temp
+*.tmp
+.snakemake/

@@ -1,0 +1,79 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# Benchmark configuration
+# ─────────────────────────────────────────────────────────────────────────────
+
+data_dir: /well/kir/scratch/kir-fritzsche/bia_benchmark_data
+results_dir: results
+figures_dir: figures
+logs_dir: slurm_logs
+
+# Models to benchmark
+models:
+  - cellpose
+  - stardist
+  - noise2void
+  - plantseg
+
+# Modes: infer (all models), train (noise2void + plantseg)
+modes:
+  cellpose:   [infer]
+  stardist:   [infer]
+  noise2void: [train, infer]
+  plantseg:   [train, infer]
+
+# Hardware targets
+hardware:
+  - gh200
+  - a100_40gb
+  - a100_80gb
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Batch size scaling: powers of 2 up to the point where OOM is expected
+# ─────────────────────────────────────────────────────────────────────────────
+batch_sizes:
+  default:  [1, 2, 4, 8, 16, 32, 64, 128, 256]
+  plantseg: [1, 2, 4, 8, 16, 32]          # 3D volumes, larger memory footprint
+
+# GPU count scaling
+gpu_counts: [1, 2]   # GH200 has 2 GPUs per node; A100 partition up to 4
+
+# Benchmark iterations (after warmup)
+n_iters:
+  default: 10
+  plantseg: 5      # 3D convs are slow
+
+warmup_iters: 3
+
+# 2D image size for cellpose / stardist / noise2void synthetic data
+img_size_2d: [512, 512]
+
+# 3D volume size for plantseg synthetic data (D x H x W)
+vol_size_3d: [64, 256, 256]
+
+# ─────────────────────────────────────────────────────────────────────────────
+# SLURM resources per hardware target
+# ─────────────────────────────────────────────────────────────────────────────
+slurm:
+  gh200:
+    partition: gpu_gh200_144gb
+    account:   gpu_kir.prj
+    cpus:      16
+    mem_mb:    64000
+    time:      "02:00:00"
+    gres:      "gpu:1"
+
+  a100_40gb:
+    partition: gpu_a100_40gb
+    account:   gpu_kir.prj
+    cpus:      8
+    mem_mb:    32000
+    time:      "02:00:00"
+    gres:      "gpu:1"
+
+  a100_80gb:
+    partition: gpu_a100_80gb
+    account:   gpu_kir.prj
+    cpus:      8
+    mem_mb:    32000
+    time:      "02:00:00"
+    gres:      "gpu:1"
