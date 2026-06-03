@@ -1,15 +1,17 @@
-[project]
+[workspace]
 name = "bia-benchmark"
 version = "0.1.0"
 description = "Bioimage Analysis benchmark – GH200 vs A100 on BMRC"
-channels = ["conda-forge", "pytorch"]
+channels = ["conda-forge"]
 platforms = ["linux-64", "linux-aarch64"]
 
+# ------------------------------------------------------------------ #
+# Base dependencies – shared across all platforms                     #
+# ------------------------------------------------------------------ #
 [dependencies]
 python = ">=3.11,<3.12"
 pip = "*"
-snakemake = ">=7.32,<8"
-snakemake-executor-plugin-slurm = "*"
+libstdcxx-ng = ">=12"
 pandas = ">=2.0"
 numpy = ">=1.24"
 matplotlib = ">=3.7"
@@ -23,10 +25,10 @@ requests = ">=2.31"
 pooch = ">=1.7"
 
 # ------------------------------------------------------------------ #
-# PyTorch – use CUDA 12.6 pip wheels on both x86_64 and aarch64      #
-# The conda pytorch channel does not yet carry aarch64+CUDA builds.   #
+# Head-node (linux-64): Snakemake + PyTorch CUDA 12.6                #
 # ------------------------------------------------------------------ #
 [target.linux-64.pypi-dependencies]
+snakemake = ">=7.32,<8"
 torch = {version = ">=2.4.0", index = "https://download.pytorch.org/whl/cu126"}
 torchvision = {version = ">=0.19.0", index = "https://download.pytorch.org/whl/cu126"}
 torchaudio = {version = ">=2.4.0", index = "https://download.pytorch.org/whl/cu126"}
@@ -43,6 +45,9 @@ torchaudio = {version = ">=2.4.0", index = "https://download.pytorch.org/whl/cu1
 cellpose = ">=3.0"
 stardist = ">=0.9"
 csbdeep = ">=0.7"
+
+[activation]
+env = { LD_LIBRARY_PATH = "$CONDA_PREFIX/lib:$LD_LIBRARY_PATH" }
 
 [tasks]
 download   = "python data/download_datasets.py"

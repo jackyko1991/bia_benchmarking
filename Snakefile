@@ -157,7 +157,6 @@ rule bench_cellpose_batch_infer:
 rule bench_stardist_batch_infer:
     input:
         f"{DATA_DIR}/.downloaded",
-        f"{DATA_DIR}/.stardist_weights",
     output: f"{RESULTS}/{HARDWARE}/stardist/batch_scale_infer.csv"
     resources:
         gpu=1, cpus=slurm_res("cpus"), mem_mb=slurm_res("mem_mb"),
@@ -332,7 +331,6 @@ rule bench_plantseg_gpu_train:
 rule bench_stardist_gpu_infer:
     input:
         f"{DATA_DIR}/.downloaded",
-        f"{DATA_DIR}/.stardist_weights",
     output: f"{RESULTS}/{HARDWARE}/stardist/gpu_scale_infer.csv"
     params:
         gpu_counts = GPU_COUNTS,
