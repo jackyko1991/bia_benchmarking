@@ -25,16 +25,17 @@ RESULTS="${PROJECT_DIR}/results/${HARDWARE}"
 LOGS="${PROJECT_DIR}/slurm_logs"
 mkdir -p "$LOGS"
 
-PIXI="pixi run --frozen python"
-TORCHRUN="pixi run --frozen torchrun"
+PIXI_ROOT=/gpfs3/well/kir-fritzsche/projects/GH200_bia_benchmark/.pixi/envs/default
+PYTHON="${PIXI_ROOT}/bin/python"
+TORCHRUN="${PIXI_ROOT}/bin/torchrun"
 
 ACCOUNT=gpu_kir.prj
 CPUS=8
 MEM=32G
 TIME=02:00:00
 
-# x86 nodes – no special module path needed beyond standard
-MODULE_SETUP="true"
+# x86 A100 nodes – use pixi env with correct libstdc++
+MODULE_SETUP="export LD_LIBRARY_PATH=${PIXI_ROOT}/lib:\$LD_LIBRARY_PATH; export PYTHONPATH=${PROJECT_DIR}:\$PYTHONPATH"
 
 sbatch_or_echo() {
     if $DRY_RUN; then
@@ -64,7 +65,7 @@ submit_batch_scale() {
         --error="${LOGS}/%j_${MODEL}_batch_${MODE}_${HARDWARE}.err" \
         --job-name="${MODEL}_${HARDWARE}_batch" \
         --chdir="$PROJECT_DIR" \
-        --wrap="$MODULE_SETUP && $PIXI $SCRIPT \
+        --wrap="$MODULE_SETUP && $PYTHON $SCRIPT \
             --hardware $HARDWARE --mode $MODE \
             --batch-sizes $BATCH_SIZES \
             --n-iters $N_ITERS --warmup-iters 3 \
