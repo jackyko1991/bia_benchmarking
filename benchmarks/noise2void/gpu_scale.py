@@ -36,6 +36,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--hardware", default="unknown")
     parser.add_argument("--mode", default="train", choices=["train", "infer"])
+    parser.add_argument("--n-gpus", type=int, default=1)
     parser.add_argument("--batch-size", type=int, default=256)
     parser.add_argument("--n-iters", type=int, default=20)
     parser.add_argument("--warmup-iters", type=int, default=5)

@@ -1,0 +1,11 @@
+model,hardware,mode,batch_size,n_gpus,throughput_img_per_sec,wall_time_s,peak_gpu_mem_gb,img_shape,status,gpu_name,cuda_version,arch,note
+noise2void,a100_80gb,infer,1,1,442.271,0.0226,0.0418,64x64,ok,NVIDIA A100 80GB PCIe,12.6,x86_64,
+noise2void,a100_80gb,infer,2,1,724.475,0.0276,0.0429,64x64,ok,NVIDIA A100 80GB PCIe,12.6,x86_64,
+noise2void,a100_80gb,infer,4,1,1760.969,0.0227,0.0469,64x64,ok,NVIDIA A100 80GB PCIe,12.6,x86_64,
+noise2void,a100_80gb,infer,8,1,3512.199,0.0228,0.0654,64x64,ok,NVIDIA A100 80GB PCIe,12.6,x86_64,
+noise2void,a100_80gb,infer,16,1,7004.402,0.0228,0.0975,64x64,ok,NVIDIA A100 80GB PCIe,12.6,x86_64,
+noise2void,a100_80gb,infer,32,1,13911.426,0.023,0.1473,64x64,ok,NVIDIA A100 80GB PCIe,12.6,x86_64,
+noise2void,a100_80gb,infer,64,1,18398.591,0.0348,0.2629,64x64,ok,NVIDIA A100 80GB PCIe,12.6,x86_64,
+noise2void,a100_80gb,infer,128,1,20335.324,0.0629,0.4949,64x64,ok,NVIDIA A100 80GB PCIe,12.6,x86_64,
+noise2void,a100_80gb,infer,256,1,21283.916,0.1203,0.9581,64x64,ok,NVIDIA A100 80GB PCIe,12.6,x86_64,
+noise2void,a100_80gb,infer,512,1,21765.125,0.2352,1.8851,64x64,ok,NVIDIA A100 80GB PCIe,12.6,x86_64,

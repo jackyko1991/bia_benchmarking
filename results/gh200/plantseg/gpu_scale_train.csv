@@ -1,0 +1,2 @@
+model,hardware,mode,batch_size,n_gpus,throughput_img_per_sec,wall_time_s,peak_gpu_mem_gb,img_shape,status,gpu_name,cuda_version,arch,note
+plantseg,gh200,train,8,2,9.4296,8.484,34.892,64x256x256,ok,NVIDIA GH200 144G HBM3e,12.6,aarch64,

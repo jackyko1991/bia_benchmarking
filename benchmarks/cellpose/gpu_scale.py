@@ -66,7 +66,7 @@ def run_distributed(args):
     if local_rank == 0:
         log.info(f"GPU: {gpu_info['gpu_name']}  world_size={world_size}")
 
-    model = cp_models.Cellpose(gpu=True, model_type="cyto3")
+    model = cp_models.CellposeModel(gpu=True)
     rng = np.random.default_rng(local_rank)
 
     # Each rank processes batch_size / world_size images
@@ -75,14 +75,14 @@ def run_distributed(args):
 
     # Warmup
     for _ in range(args.warmup_iters):
-        model.eval(imgs, diameter=30, channels=[0, 0], batch_size=per_rank_bs)
+        model.eval(imgs, diameter=30, batch_size=per_rank_bs)
 
     if world_size > 1:
         dist.barrier()
 
     with BenchmarkTimer() as t:
         for _ in range(args.n_iters):
-            model.eval(imgs, diameter=30, channels=[0, 0], batch_size=per_rank_bs)
+            model.eval(imgs, diameter=30, batch_size=per_rank_bs)
 
     if world_size > 1:
         dist.barrier()
@@ -117,6 +117,7 @@ def run_distributed(args):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--hardware", default="unknown")
+    parser.add_argument("--mode", default="infer")
     parser.add_argument("--n-gpus", type=int, default=1)
     parser.add_argument("--batch-size", type=int, default=64)
     parser.add_argument("--n-iters", type=int, default=10)

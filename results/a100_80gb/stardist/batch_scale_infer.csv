@@ -1,0 +1,9 @@
+model,hardware,mode,batch_size,n_gpus,throughput_img_per_sec,wall_time_s,peak_gpu_mem_gb,img_shape,status,gpu_name,cuda_version,arch,note
+stardist,a100_80gb,infer,1,1,302.757,0.033,0.0985,256x256,ok,NVIDIA A100 80GB PCIe,12.6,x86_64,
+stardist,a100_80gb,infer,2,1,658.128,0.0304,0.147,256x256,ok,NVIDIA A100 80GB PCIe,12.6,x86_64,
+stardist,a100_80gb,infer,4,1,1053.019,0.038,0.2629,256x256,ok,NVIDIA A100 80GB PCIe,12.6,x86_64,
+stardist,a100_80gb,infer,8,1,1230.44,0.065,0.4949,256x256,ok,NVIDIA A100 80GB PCIe,12.6,x86_64,
+stardist,a100_80gb,infer,16,1,1289.509,0.1241,0.9581,256x256,ok,NVIDIA A100 80GB PCIe,12.6,x86_64,
+stardist,a100_80gb,infer,32,1,1333.958,0.2399,1.8851,256x256,ok,NVIDIA A100 80GB PCIe,12.6,x86_64,
+stardist,a100_80gb,infer,64,1,1365.994,0.4685,3.7389,256x256,ok,NVIDIA A100 80GB PCIe,12.6,x86_64,
+stardist,a100_80gb,infer,128,1,1358.829,0.942,7.4467,256x256,ok,NVIDIA A100 80GB PCIe,12.6,x86_64,

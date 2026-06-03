@@ -1,0 +1,3 @@
+model,hardware,mode,batch_size,n_gpus,throughput_img_per_sec,wall_time_s,peak_gpu_mem_gb,img_shape,status,gpu_name,cuda_version,arch,note
+plantseg,gh200,infer,8,2,9.7959,8.1667,16.1222,64x256x256,ok,NVIDIA GH200 144G HBM3e,12.6,aarch64,
+plantseg,gh200,infer,8,1,4.9339,16.2144,31.9702,64x256x256,ok,NVIDIA GH200 144G HBM3e,12.6,aarch64,

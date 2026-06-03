@@ -57,8 +57,8 @@ def benchmark_inference(args):
     gpu_info = get_gpu_info()
     log.info(f"GPU: {gpu_info['gpu_name']}  CUDA: {gpu_info['cuda_version']}  arch: {gpu_info['arch']}")
 
-    log.info("Loading Cellpose cyto3 model …")
-    model = cp_models.Cellpose(gpu=torch.cuda.is_available(), model_type="cyto3")
+    log.info("Loading Cellpose cpsam model …")
+    model = cp_models.CellposeModel(gpu=torch.cuda.is_available())
 
     rng = np.random.default_rng(0)
     records = []
@@ -69,12 +69,12 @@ def benchmark_inference(args):
         log.info(f"  batch_size={bs}: warmup …")
         try:
             for _ in range(args.warmup_iters):
-                model.eval(imgs, diameter=30, channels=[0, 0], batch_size=bs)
+                model.eval(imgs, diameter=30, batch_size=bs)
 
             log.info(f"  batch_size={bs}: benchmarking ({args.n_iters} iters) …")
             with BenchmarkTimer() as t:
                 for _ in range(args.n_iters):
-                    model.eval(imgs, diameter=30, channels=[0, 0], batch_size=bs)
+                    model.eval(imgs, diameter=30, batch_size=bs)
 
             throughput = bs * args.n_iters / t.elapsed
             log.info(

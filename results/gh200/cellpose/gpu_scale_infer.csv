@@ -1,0 +1,3 @@
+model,hardware,mode,batch_size,n_gpus,throughput_img_per_sec,wall_time_s,peak_gpu_mem_gb,img_shape,status,gpu_name,cuda_version,arch,note
+cellpose,gh200,infer,64,2,9.468,67.5955,1.7234,512x512,ok,NVIDIA GH200 144G HBM3e,12.6,aarch64,
+cellpose,gh200,infer,64,1,6.5,98.4638,1.7234,512x512,ok,NVIDIA GH200 144G HBM3e,12.6,aarch64,
