@@ -54,6 +54,14 @@ def load_all_csvs(results_dir: Path) -> pd.DataFrame:
     for csv_path in results_dir.rglob("*.csv"):
         try:
             df = pd.read_csv(csv_path)
+            # Tag source type so batch_scale and gpu_scale rows don't mix in plots
+            name = csv_path.name
+            if "batch_scale" in name:
+                df["source"] = "batch_scale"
+            elif "gpu_scale" in name:
+                df["source"] = "gpu_scale"
+            else:
+                df["source"] = "unknown"
             frames.append(df)
         except Exception as e:
             log.warning(f"Could not read {csv_path}: {e}")
@@ -68,7 +76,8 @@ def load_all_csvs(results_dir: Path) -> pd.DataFrame:
 # ─────────────────────────────────────────────────────────────────────────────
 
 def plot_batch_scaling(df: pd.DataFrame, figures_dir: Path, hardware: str) -> None:
-    sub = df[(df["hardware"] == hardware) & (df["status"] == "ok") & (df["n_gpus"] == 1)]
+    sub = df[(df["hardware"] == hardware) & (df["status"] == "ok") &
+             (df["n_gpus"] == 1) & (df["source"] == "batch_scale")]
     if sub.empty:
         log.warning(f"No batch-scaling data for {hardware}")
         return
@@ -134,63 +143,123 @@ def plot_batch_scaling(df: pd.DataFrame, figures_dir: Path, hardware: str) -> No
 # ─────────────────────────────────────────────────────────────────────────────
 
 def plot_gpu_scaling(df: pd.DataFrame, figures_dir: Path, hardware: str) -> None:
-    sub = df[(df["hardware"] == hardware) & (df["status"] == "ok")]
+    sub = df[(df["hardware"] == hardware) & (df["status"] == "ok") &
+             (df["source"] == "gpu_scale")]
     if sub.empty:
         log.warning(f"No GPU-scaling data for {hardware}")
         return
 
     ncols = 2
     nrows = (len(MODELS) + 1) // ncols
-    fig, axes = plt.subplots(nrows, ncols,
-                              figsize=(ncols * SUBPLOT_SIZE, nrows * SUBPLOT_SIZE))
-    axes = np.array(axes).flatten()
+
+    # ── Figure A: throughput vs GPU count ────────────────────────────────────
+    fig_tp, axes_tp = plt.subplots(nrows, ncols,
+                                    figsize=(ncols * SUBPLOT_SIZE, nrows * SUBPLOT_SIZE))
+    axes_tp = np.array(axes_tp).flatten()
+
+    # ── Figure B: scaling efficiency vs GPU count ─────────────────────────────
+    fig_eff, axes_eff = plt.subplots(nrows, ncols,
+                                      figsize=(ncols * SUBPLOT_SIZE, nrows * SUBPLOT_SIZE))
+    axes_eff = np.array(axes_eff).flatten()
+
+    mode_colors = {"train": "#e74c3c", "infer": "#2980b9"}
+    hw_color = HARDWARE_COLORS.get(hardware, "steelblue")
 
     for idx, model in enumerate(MODELS):
-        ax = axes[idx]
+        ax_tp  = axes_tp[idx]
+        ax_eff = axes_eff[idx]
         mdf = sub[sub["model"] == model].copy()
+
         if mdf.empty:
-            ax.set_visible(False)
+            ax_tp.set_visible(False)
+            ax_eff.set_visible(False)
             continue
 
         gpu_counts = sorted(mdf["n_gpus"].unique())
-        if len(gpu_counts) < 2:
-            ax.set_visible(False)
-            continue
 
-        base = mdf[mdf["n_gpus"] == gpu_counts[0]]["throughput_img_per_sec"].mean()
-
+        has_data = False
         for mode in sorted(mdf["mode"].unique()):
             mmode = mdf[mdf["mode"] == mode].sort_values("n_gpus")
-            efficiency = mmode["throughput_img_per_sec"] / (base * mmode["n_gpus"])
-            ax.plot(
-                mmode["n_gpus"], efficiency,
-                marker="o", linewidth=2, markersize=6,
-                color=HARDWARE_COLORS.get(hardware, "steelblue"),
-                label=mode,
-            )
+            if mmode.empty:
+                continue
+            has_data = True
+            color = mode_colors.get(mode, hw_color)
+            gpus = mmode["n_gpus"].values
+            tput = mmode["throughput_img_per_sec"].values
 
-        # Ideal scaling reference
-        ax.plot(gpu_counts, [1.0] * len(gpu_counts),
-                "k--", linewidth=1, alpha=0.5, label="ideal")
+            # Throughput plot
+            ax_tp.plot(gpus, tput, marker="o", linewidth=2, markersize=7,
+                       color=color, label=mode)
+            for g, t in zip(gpus, tput):
+                ax_tp.annotate(f"{t:.0f}", (g, t),
+                               textcoords="offset points", xytext=(0, 6),
+                               ha="center", fontsize=7)
 
-        ax.set_xlabel("GPU count", fontsize=9)
-        ax.set_ylabel("Scaling efficiency", fontsize=9)
-        ax.set_ylim(0, 1.2)
-        ax.set_xticks(gpu_counts)
-        ax.set_title(MODEL_LABELS.get(model, model), fontsize=10, fontweight="bold")
-        ax.legend(fontsize=8)
-        ax.grid(True, alpha=0.3)
+            # Ideal throughput line from 1-GPU baseline
+            base_rows = mmode[mmode["n_gpus"] == gpus[0]]["throughput_img_per_sec"]
+            if not base_rows.empty:
+                base = base_rows.iloc[0]
+                ideal_tput = [base * g for g in gpu_counts]
+                ax_tp.plot(gpu_counts, ideal_tput, "--",
+                           color=color, linewidth=1, alpha=0.4)
 
-    for idx in range(len(MODELS), len(axes)):
-        axes[idx].set_visible(False)
+            # Efficiency plot
+            if len(gpus) >= 2:
+                base = tput[gpus == gpus[0]][0]
+                eff = tput / (base * gpus)
+                ax_eff.plot(gpus, eff, marker="o", linewidth=2, markersize=7,
+                            color=color, label=mode)
+                for g, e in zip(gpus, eff):
+                    ax_eff.annotate(f"{e:.2f}", (g, e),
+                                    textcoords="offset points", xytext=(0, 6),
+                                    ha="center", fontsize=7)
+
+        if not has_data:
+            ax_tp.set_visible(False)
+            ax_eff.set_visible(False)
+            continue
+
+        title = MODEL_LABELS.get(model, model)
+
+        # Throughput axes
+        ax_tp.set_xlabel("GPU count", fontsize=9)
+        ax_tp.set_ylabel("Throughput (img/s)", fontsize=9)
+        ax_tp.set_title(title, fontsize=10, fontweight="bold")
+        ax_tp.set_xticks(gpu_counts)
+        ax_tp.legend(fontsize=8)
+        ax_tp.grid(True, alpha=0.3)
+
+        # Efficiency axes
+        if len(gpu_counts) >= 2:
+            ax_eff.plot(gpu_counts, [1.0] * len(gpu_counts),
+                        "k--", linewidth=1, alpha=0.4, label="ideal (1.0)")
+        ax_eff.set_xlabel("GPU count", fontsize=9)
+        ax_eff.set_ylabel("Scaling efficiency", fontsize=9)
+        ax_eff.set_ylim(0, 1.3)
+        ax_eff.set_title(title, fontsize=10, fontweight="bold")
+        ax_eff.set_xticks(gpu_counts)
+        ax_eff.legend(fontsize=8)
+        ax_eff.grid(True, alpha=0.3)
+
+    for idx in range(len(MODELS), len(axes_tp)):
+        axes_tp[idx].set_visible(False)
+        axes_eff[idx].set_visible(False)
 
     hw_label = HARDWARE_LABELS.get(hardware, hardware)
-    fig.suptitle(f"Multi-GPU Scaling Efficiency – {hw_label}", fontsize=11, y=1.01)
-    fig.tight_layout()
-    out = figures_dir / f"gpu_scaling_{hardware}.png"
-    fig.savefig(out, dpi=150, bbox_inches="tight")
-    plt.close(fig)
-    log.info(f"Saved {out}")
+
+    fig_tp.suptitle(f"Multi-GPU Throughput – {hw_label}", fontsize=11, y=1.01)
+    fig_tp.tight_layout()
+    out_tp = figures_dir / f"gpu_scaling_{hardware}_throughput.png"
+    fig_tp.savefig(out_tp, dpi=150, bbox_inches="tight")
+    plt.close(fig_tp)
+    log.info(f"Saved {out_tp}")
+
+    fig_eff.suptitle(f"Multi-GPU Scaling Efficiency – {hw_label}", fontsize=11, y=1.01)
+    fig_eff.tight_layout()
+    out_eff = figures_dir / f"gpu_scaling_{hardware}_efficiency.png"
+    fig_eff.savefig(out_eff, dpi=150, bbox_inches="tight")
+    plt.close(fig_eff)
+    log.info(f"Saved {out_eff}")
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -203,7 +272,8 @@ def plot_comparison(df: pd.DataFrame, figures_dir: Path) -> None:
         log.info("Fewer than 2 hardware targets in results – skipping comparison plot.")
         return
 
-    sub = df[(df["status"] == "ok") & (df["n_gpus"] == 1) & (df["mode"] == "infer")]
+    sub = df[(df["status"] == "ok") & (df["n_gpus"] == 1) & (df["mode"] == "infer") &
+             (df["source"] == "batch_scale")]
     if sub.empty:
         return
 
