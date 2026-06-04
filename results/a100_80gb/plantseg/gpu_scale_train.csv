@@ -1,0 +1,2 @@
+model,hardware,mode,batch_size,n_gpus,throughput_img_per_sec,wall_time_s,peak_gpu_mem_gb,img_shape,status,gpu_name,cuda_version,arch,note
+plantseg,a100_80gb,train,8,1,2.2415,35.6903,68.5375,64x256x256,ok,NVIDIA A100 80GB PCIe,12.6,x86_64,
