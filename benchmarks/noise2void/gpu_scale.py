@@ -53,7 +53,8 @@ def main():
         dist.init_process_group(backend="nccl")
 
     gpu_info = get_gpu_info()
-    if local_rank == 0:
+    global_rank = dist.get_rank() if world_size > 1 else 0
+    if global_rank == 0:
         log.info(f"GPU: {gpu_info['gpu_name']}  world_size={world_size}")
 
     model = N2VUNet(features=(32, 64, 128, 256)).to(device)
@@ -104,7 +105,8 @@ def main():
     if world_size > 1:
         dist.barrier()
 
-    if local_rank == 0:
+    global_rank = dist.get_rank() if world_size > 1 else 0
+    if global_rank == 0:
         throughput = per_rank_bs * world_size * args.n_iters / t.elapsed
         log.info(f"n_gpus={world_size}  batch={args.batch_size}: {throughput:.1f} img/s")
         record = BenchmarkRecord(

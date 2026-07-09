@@ -1,3 +1,6 @@
 model,hardware,mode,batch_size,n_gpus,throughput_img_per_sec,wall_time_s,peak_gpu_mem_gb,img_shape,status,gpu_name,cuda_version,arch,note
-noise2void,gh200,train,256,2,4268.181,0.5998,1.6389,64x64,ok,NVIDIA GH200 144G HBM3e,12.6,aarch64,
 noise2void,gh200,train,256,1,2483.795,1.0307,3.1187,64x64,ok,NVIDIA GH200 144G HBM3e,12.6,aarch64,
+noise2void,gh200,train,256,2,4268.181,0.5998,1.6389,64x64,ok,NVIDIA GH200 144G HBM3e,12.6,aarch64,
+noise2void,gh200,train,256,4,6841.05,0.3742,0.887,64x64,ok,NVIDIA GH200 144G HBM3e,12.6,aarch64,
+noise2void,gh200,train,256,8,10411.752,0.2459,0.5106,64x64,ok,NVIDIA GH200 144G HBM3e,12.6,aarch64,
+noise2void,gh200,train,256,16,14211.959,0.1801,0.3191,64x64,ok,NVIDIA GH200 144G HBM3e,12.6,aarch64,

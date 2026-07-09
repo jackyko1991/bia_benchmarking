@@ -2,9 +2,12 @@
 Generate benchmark figures from collected CSVs.
 
 Each subplot is 4×4 inches. Figures:
-  figures/batch_scaling_{hardware}.png    – throughput & memory vs batch size
-  figures/gpu_scaling_{hardware}.png      – throughput & scaling efficiency vs GPU count
-  figures/comparison_all.png             – GH200 vs A100 side-by-side
+  figures/batch_scaling_{hardware}.png         – per-hardware throughput & memory vs batch size
+  figures/batch_comparison_infer.png           – GH200 vs A100, inference, all models
+  figures/batch_comparison_train.png           – GH200 vs A100, training, models with train data
+  figures/gpu_scaling_{hardware}_throughput.png – absolute throughput vs GPU count
+  figures/gpu_scaling_{hardware}_efficiency.png – scaling efficiency vs GPU count
+  figures/training_performance.png             – GH200 vs A100 training throughput comparison
 
 Run:
     python analysis/plot_results.py [--results-dir results] [--figures-dir figures]
@@ -25,6 +28,7 @@ log = logging.getLogger(__name__)
 
 SUBPLOT_SIZE = 4   # inches per subplot axis
 MODELS = ["cellpose", "stardist", "noise2void", "plantseg"]
+TRAIN_MODELS = ["noise2void", "plantseg"]
 HARDWARE_ORDER = ["gh200", "a100_80gb", "a100_40gb"]
 
 HARDWARE_LABELS = {
@@ -36,6 +40,10 @@ HARDWARE_COLORS = {
     "gh200":     "#2ecc71",
     "a100_80gb": "#3498db",
     "a100_40gb": "#e67e22",
+}
+MODE_STYLES = {
+    "infer": {"linestyle": "-",  "marker": "o"},
+    "train": {"linestyle": "--", "marker": "s"},
 }
 MODEL_LABELS = {
     "cellpose":   "Cellpose",
@@ -54,7 +62,6 @@ def load_all_csvs(results_dir: Path) -> pd.DataFrame:
     for csv_path in results_dir.rglob("*.csv"):
         try:
             df = pd.read_csv(csv_path)
-            # Tag source type so batch_scale and gpu_scale rows don't mix in plots
             name = csv_path.name
             if "batch_scale" in name:
                 df["source"] = "batch_scale"
@@ -72,7 +79,7 @@ def load_all_csvs(results_dir: Path) -> pd.DataFrame:
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Batch-size scaling figure
+# Per-hardware batch-size scaling figure
 # ─────────────────────────────────────────────────────────────────────────────
 
 def plot_batch_scaling(df: pd.DataFrame, figures_dir: Path, hardware: str) -> None:
@@ -82,11 +89,9 @@ def plot_batch_scaling(df: pd.DataFrame, figures_dir: Path, hardware: str) -> No
         log.warning(f"No batch-scaling data for {hardware}")
         return
 
-    n_models = len(MODELS)
     ncols = 2
-    nrows = (n_models + 1) // ncols
+    nrows = (len(MODELS) + 1) // ncols
 
-    # Two metric panels: throughput and memory
     for metric, ylabel, fname_suffix in [
         ("throughput_img_per_sec", "Throughput (img/s)", "throughput"),
         ("peak_gpu_mem_gb",        "Peak GPU Memory (GB)", "memory"),
@@ -104,13 +109,13 @@ def plot_batch_scaling(df: pd.DataFrame, figures_dir: Path, hardware: str) -> No
 
             for mode in sorted(mdf["mode"].unique()):
                 mmode = mdf[mdf["mode"] == mode].sort_values("batch_size")
+                style = MODE_STYLES.get(mode, {"linestyle": "-", "marker": "o"})
                 ax.plot(
                     mmode["batch_size"], mmode[metric],
-                    marker="o", linewidth=2, markersize=5,
+                    linewidth=2, markersize=5,
                     color=HARDWARE_COLORS.get(hardware, "steelblue"),
-                    label=mode,
+                    label=mode, **style,
                 )
-                # Mark OOM boundary
                 oom = df[(df["hardware"] == hardware) & (df["model"] == model) &
                          (df["mode"] == mode) & (df["status"] == "oom")]
                 if not oom.empty:
@@ -124,15 +129,89 @@ def plot_batch_scaling(df: pd.DataFrame, figures_dir: Path, hardware: str) -> No
             ax.legend(fontsize=8)
             ax.grid(True, alpha=0.3)
 
-        # Hide unused axes
         for idx in range(len(MODELS), len(axes)):
             axes[idx].set_visible(False)
 
         hw_label = HARDWARE_LABELS.get(hardware, hardware)
-        fig.suptitle(f"Batch-Size Scaling – {hw_label}\n{metric.replace('_', ' ').title()}",
+        fig.suptitle(f"Batch-Size Scaling – {hw_label}",
                      fontsize=11, y=1.01)
         fig.tight_layout()
         out = figures_dir / f"batch_scaling_{hardware}_{fname_suffix}.png"
+        fig.savefig(out, dpi=150, bbox_inches="tight")
+        plt.close(fig)
+        log.info(f"Saved {out}")
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Combined GH200 vs A100 batch-scaling comparison (infer & train)
+# ─────────────────────────────────────────────────────────────────────────────
+
+def plot_batch_comparison(df: pd.DataFrame, figures_dir: Path) -> None:
+    present_hw = [h for h in HARDWARE_ORDER if h in df["hardware"].unique()]
+    if len(present_hw) < 2:
+        log.info("Fewer than 2 hardware targets — skipping batch comparison plot.")
+        return
+
+    sub = df[(df["status"] == "ok") & (df["n_gpus"] == 1) & (df["source"] == "batch_scale")]
+    if sub.empty:
+        return
+
+    for mode, model_list in [("infer", MODELS), ("train", TRAIN_MODELS)]:
+        mode_sub = sub[sub["mode"] == mode]
+        models_with_data = [m for m in model_list if not mode_sub[mode_sub["model"] == m].empty]
+        if not models_with_data:
+            continue
+
+        ncols = 2
+        nrows = max(1, (len(models_with_data) + 1) // ncols)
+        fig, axes = plt.subplots(nrows, ncols,
+                                  figsize=(ncols * SUBPLOT_SIZE, nrows * SUBPLOT_SIZE))
+        axes = np.array(axes).flatten()
+
+        for idx, model in enumerate(models_with_data):
+            ax = axes[idx]
+            mdf = mode_sub[mode_sub["model"] == model]
+
+            for hw in present_hw:
+                hdf = mdf[mdf["hardware"] == hw].sort_values("batch_size")
+                if hdf.empty:
+                    continue
+                ax.plot(
+                    hdf["batch_size"], hdf["throughput_img_per_sec"],
+                    marker="o", linewidth=2, markersize=5,
+                    color=HARDWARE_COLORS.get(hw, "grey"),
+                    label=HARDWARE_LABELS.get(hw, hw),
+                )
+                # OOM boundary — training: A100 only; infer: both hardware
+                if mode == "train" and hw != "a100_80gb":
+                    continue
+                oom = df[(df["hardware"] == hw) & (df["model"] == model) &
+                         (df["mode"] == mode) & (df["source"] == "batch_scale") &
+                         (df["status"] == "oom")]
+                if not oom.empty:
+                    oom_bs = oom["batch_size"].iloc[0]
+                    # Both red; GH200: dotted, A100: dashed
+                    oom_ls = ":" if hw == "gh200" else "--"
+                    hw_short = HARDWARE_LABELS.get(hw, hw).split()[0]
+                    ax.axvline(oom_bs, color="red", linestyle=oom_ls,
+                               linewidth=2, alpha=0.9,
+                               label=f"OOM {hw_short} (bs={oom_bs})")
+
+            ax.set_xscale("log", base=2)
+            ax.set_xlabel("Batch size", fontsize=9)
+            ax.set_ylabel("Throughput (img/s)", fontsize=9)
+            ax.set_title(MODEL_LABELS.get(model, model), fontsize=10, fontweight="bold")
+            ax.legend(fontsize=7)
+            ax.grid(True, alpha=0.3)
+
+        for idx in range(len(models_with_data), len(axes)):
+            axes[idx].set_visible(False)
+
+        mode_label = "Inference" if mode == "infer" else "Training"
+        fig.suptitle(f"GH200 vs A100 – {mode_label} Throughput vs Batch Size",
+                     fontsize=11, y=1.01)
+        fig.tight_layout()
+        out = figures_dir / f"batch_comparison_{mode}.png"
         fig.savefig(out, dpi=150, bbox_inches="tight")
         plt.close(fig)
         log.info(f"Saved {out}")
@@ -152,12 +231,10 @@ def plot_gpu_scaling(df: pd.DataFrame, figures_dir: Path, hardware: str) -> None
     ncols = 2
     nrows = (len(MODELS) + 1) // ncols
 
-    # ── Figure A: throughput vs GPU count ────────────────────────────────────
     fig_tp, axes_tp = plt.subplots(nrows, ncols,
                                     figsize=(ncols * SUBPLOT_SIZE, nrows * SUBPLOT_SIZE))
     axes_tp = np.array(axes_tp).flatten()
 
-    # ── Figure B: scaling efficiency vs GPU count ─────────────────────────────
     fig_eff, axes_eff = plt.subplots(nrows, ncols,
                                       figsize=(ncols * SUBPLOT_SIZE, nrows * SUBPLOT_SIZE))
     axes_eff = np.array(axes_eff).flatten()
@@ -175,7 +252,7 @@ def plot_gpu_scaling(df: pd.DataFrame, figures_dir: Path, hardware: str) -> None
             ax_eff.set_visible(False)
             continue
 
-        gpu_counts = sorted(mdf["n_gpus"].unique())
+        all_gpu_counts = sorted(mdf["n_gpus"].unique())
 
         has_data = False
         for mode in sorted(mdf["mode"].unique()):
@@ -195,24 +272,22 @@ def plot_gpu_scaling(df: pd.DataFrame, figures_dir: Path, hardware: str) -> None
                                textcoords="offset points", xytext=(0, 6),
                                ha="center", fontsize=7)
 
-            # Ideal throughput line from 1-GPU baseline
-            base_rows = mmode[mmode["n_gpus"] == gpus[0]]["throughput_img_per_sec"]
-            if not base_rows.empty:
-                base = base_rows.iloc[0]
-                ideal_tput = [base * g for g in gpu_counts]
-                ax_tp.plot(gpu_counts, ideal_tput, "--",
-                           color=color, linewidth=1, alpha=0.4)
+            # Ideal line based on lowest available GPU count
+            base_gpu = gpus[0]
+            base_tput = tput[0]
+            ideal_gpus = [g for g in all_gpu_counts if g >= base_gpu]
+            ideal_tput = [base_tput * (g / base_gpu) for g in ideal_gpus]
+            ax_tp.plot(ideal_gpus, ideal_tput, "--",
+                       color=color, linewidth=1, alpha=0.4)
 
-            # Efficiency plot
-            if len(gpus) >= 2:
-                base = tput[gpus == gpus[0]][0]
-                eff = tput / (base * gpus)
-                ax_eff.plot(gpus, eff, marker="o", linewidth=2, markersize=7,
-                            color=color, label=mode)
-                for g, e in zip(gpus, eff):
-                    ax_eff.annotate(f"{e:.2f}", (g, e),
-                                    textcoords="offset points", xytext=(0, 6),
-                                    ha="center", fontsize=7)
+            # Efficiency: relative to lowest available GPU count baseline
+            eff = tput / (base_tput * (gpus / base_gpu))
+            ax_eff.plot(gpus, eff, marker="o", linewidth=2, markersize=7,
+                        color=color, label=mode)
+            for g, e in zip(gpus, eff):
+                ax_eff.annotate(f"{e:.2f}", (g, e),
+                                textcoords="offset points", xytext=(0, 6),
+                                ha="center", fontsize=7)
 
         if not has_data:
             ax_tp.set_visible(False)
@@ -221,23 +296,21 @@ def plot_gpu_scaling(df: pd.DataFrame, figures_dir: Path, hardware: str) -> None
 
         title = MODEL_LABELS.get(model, model)
 
-        # Throughput axes
         ax_tp.set_xlabel("GPU count", fontsize=9)
         ax_tp.set_ylabel("Throughput (img/s)", fontsize=9)
         ax_tp.set_title(title, fontsize=10, fontweight="bold")
-        ax_tp.set_xticks(gpu_counts)
+        ax_tp.set_xticks(all_gpu_counts)
         ax_tp.legend(fontsize=8)
         ax_tp.grid(True, alpha=0.3)
 
-        # Efficiency axes
-        if len(gpu_counts) >= 2:
-            ax_eff.plot(gpu_counts, [1.0] * len(gpu_counts),
+        if len(all_gpu_counts) >= 2:
+            ax_eff.plot(all_gpu_counts, [1.0] * len(all_gpu_counts),
                         "k--", linewidth=1, alpha=0.4, label="ideal (1.0)")
         ax_eff.set_xlabel("GPU count", fontsize=9)
         ax_eff.set_ylabel("Scaling efficiency", fontsize=9)
         ax_eff.set_ylim(0, 1.3)
         ax_eff.set_title(title, fontsize=10, fontweight="bold")
-        ax_eff.set_xticks(gpu_counts)
+        ax_eff.set_xticks(all_gpu_counts)
         ax_eff.legend(fontsize=8)
         ax_eff.grid(True, alpha=0.3)
 
@@ -263,61 +336,112 @@ def plot_gpu_scaling(df: pd.DataFrame, figures_dir: Path, hardware: str) -> None
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Cross-hardware comparison figure
+# Training performance: GH200 vs A100, train mode GPU scaling
+# ─────────────────────────────────────────────────────────────────────────────
+
+def plot_training_performance(df: pd.DataFrame, figures_dir: Path) -> None:
+    """GPU-count scaling for training mode, GH200 and A100 overlaid per model."""
+    present_hw = [h for h in HARDWARE_ORDER if h in df["hardware"].unique()]
+    sub = df[(df["status"] == "ok") & (df["mode"] == "train") & (df["source"] == "gpu_scale")]
+    models_with_data = [m for m in TRAIN_MODELS
+                        if not sub[sub["model"] == m].empty]
+    if not models_with_data:
+        log.info("No training GPU-scaling data found — skipping training performance plot.")
+        return
+
+    ncols = len(models_with_data)
+    fig_tp, axes_tp = plt.subplots(1, ncols,
+                                    figsize=(ncols * SUBPLOT_SIZE, SUBPLOT_SIZE))
+    if ncols == 1:
+        axes_tp = [axes_tp]
+
+    fig_eff, axes_eff = plt.subplots(1, ncols,
+                                      figsize=(ncols * SUBPLOT_SIZE, SUBPLOT_SIZE))
+    if ncols == 1:
+        axes_eff = [axes_eff]
+
+    for idx, model in enumerate(models_with_data):
+        ax_tp  = axes_tp[idx]
+        ax_eff = axes_eff[idx]
+        mdf = sub[sub["model"] == model]
+
+        for hw in present_hw:
+            hdf = mdf[mdf["hardware"] == hw].sort_values("n_gpus")
+            if hdf.empty:
+                continue
+            gpus = hdf["n_gpus"].values
+            tput = hdf["throughput_img_per_sec"].values
+            color = HARDWARE_COLORS.get(hw, "grey")
+            label = HARDWARE_LABELS.get(hw, hw)
+
+            # Throughput
+            ax_tp.plot(gpus, tput, marker="o", linewidth=2, markersize=7,
+                       color=color, label=label)
+            for g, t in zip(gpus, tput):
+                ax_tp.annotate(f"{t:.0f}", (g, t),
+                               textcoords="offset points", xytext=(0, 6),
+                               ha="center", fontsize=7)
+
+            # Ideal line from lowest available GPU
+            base_gpu, base_tput = gpus[0], tput[0]
+            all_gpu = sorted(mdf["n_gpus"].unique())
+            ideal_gpus = [g for g in all_gpu if g >= base_gpu]
+            ax_tp.plot(ideal_gpus,
+                       [base_tput * (g / base_gpu) for g in ideal_gpus],
+                       "--", color=color, linewidth=1, alpha=0.4)
+
+            # Efficiency
+            eff = tput / (base_tput * (gpus / base_gpu))
+            ax_eff.plot(gpus, eff, marker="o", linewidth=2, markersize=7,
+                        color=color, label=label)
+            for g, e in zip(gpus, eff):
+                ax_eff.annotate(f"{e:.2f}", (g, e),
+                                textcoords="offset points", xytext=(0, 6),
+                                ha="center", fontsize=7)
+
+        title = MODEL_LABELS.get(model, model)
+        all_gpu_counts = sorted(mdf["n_gpus"].unique())
+
+        ax_tp.set_xlabel("GPU count", fontsize=9)
+        ax_tp.set_ylabel("Training throughput (img/s)", fontsize=9)
+        ax_tp.set_title(title, fontsize=10, fontweight="bold")
+        ax_tp.set_xticks(all_gpu_counts)
+        ax_tp.legend(fontsize=7)
+        ax_tp.grid(True, alpha=0.3)
+
+        if len(all_gpu_counts) >= 2:
+            ax_eff.plot(all_gpu_counts, [1.0] * len(all_gpu_counts),
+                        "k--", linewidth=1, alpha=0.4, label="ideal")
+        ax_eff.set_xlabel("GPU count", fontsize=9)
+        ax_eff.set_ylabel("Scaling efficiency (train)", fontsize=9)
+        ax_eff.set_ylim(0, 1.3)
+        ax_eff.set_title(title, fontsize=10, fontweight="bold")
+        ax_eff.set_xticks(all_gpu_counts)
+        ax_eff.legend(fontsize=7)
+        ax_eff.grid(True, alpha=0.3)
+
+    fig_tp.suptitle("Training Throughput: GH200 vs A100", fontsize=11, y=1.01)
+    fig_tp.tight_layout()
+    out_tp = figures_dir / "training_performance_throughput.png"
+    fig_tp.savefig(out_tp, dpi=150, bbox_inches="tight")
+    plt.close(fig_tp)
+    log.info(f"Saved {out_tp}")
+
+    fig_eff.suptitle("Training Scaling Efficiency: GH200 vs A100", fontsize=11, y=1.01)
+    fig_eff.tight_layout()
+    out_eff = figures_dir / "training_performance_efficiency.png"
+    fig_eff.savefig(out_eff, dpi=150, bbox_inches="tight")
+    plt.close(fig_eff)
+    log.info(f"Saved {out_eff}")
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Legacy single-hardware comparison (kept for backward compat)
 # ─────────────────────────────────────────────────────────────────────────────
 
 def plot_comparison(df: pd.DataFrame, figures_dir: Path) -> None:
-    present_hw = [h for h in HARDWARE_ORDER if h in df["hardware"].unique()]
-    if len(present_hw) < 2:
-        log.info("Fewer than 2 hardware targets in results – skipping comparison plot.")
-        return
-
-    sub = df[(df["status"] == "ok") & (df["n_gpus"] == 1) & (df["mode"] == "infer") &
-             (df["source"] == "batch_scale")]
-    if sub.empty:
-        return
-
-    ncols = 2
-    nrows = (len(MODELS) + 1) // ncols
-    fig, axes = plt.subplots(nrows, ncols,
-                              figsize=(ncols * SUBPLOT_SIZE, nrows * SUBPLOT_SIZE))
-    axes = np.array(axes).flatten()
-
-    for idx, model in enumerate(MODELS):
-        ax = axes[idx]
-        mdf = sub[sub["model"] == model]
-        if mdf.empty:
-            ax.set_visible(False)
-            continue
-
-        for hw in present_hw:
-            hdf = mdf[mdf["hardware"] == hw].sort_values("batch_size")
-            if hdf.empty:
-                continue
-            ax.plot(
-                hdf["batch_size"], hdf["throughput_img_per_sec"],
-                marker="o", linewidth=2, markersize=5,
-                color=HARDWARE_COLORS.get(hw, "grey"),
-                label=HARDWARE_LABELS.get(hw, hw),
-            )
-
-        ax.set_xscale("log", base=2)
-        ax.set_xlabel("Batch size", fontsize=9)
-        ax.set_ylabel("Throughput (img/s)", fontsize=9)
-        ax.set_title(MODEL_LABELS.get(model, model), fontsize=10, fontweight="bold")
-        ax.legend(fontsize=7)
-        ax.grid(True, alpha=0.3)
-
-    for idx in range(len(MODELS), len(axes)):
-        axes[idx].set_visible(False)
-
-    fig.suptitle("GH200 vs A100 – Inference Throughput Comparison",
-                 fontsize=11, y=1.01)
-    fig.tight_layout()
-    out = figures_dir / "comparison_all.png"
-    fig.savefig(out, dpi=150, bbox_inches="tight")
-    plt.close(fig)
-    log.info(f"Saved {out}")
+    """Alias: calls plot_batch_comparison."""
+    plot_batch_comparison(df, figures_dir)
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -346,7 +470,8 @@ def main():
         plot_batch_scaling(df, figures_dir, hw)
         plot_gpu_scaling(df, figures_dir, hw)
 
-    plot_comparison(df, figures_dir)
+    plot_batch_comparison(df, figures_dir)
+    plot_training_performance(df, figures_dir)
     log.info("All plots done.")
 
 

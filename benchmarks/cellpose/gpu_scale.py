@@ -63,7 +63,8 @@ def run_distributed(args):
         dist.init_process_group(backend="nccl")
 
     gpu_info = get_gpu_info()
-    if local_rank == 0:
+    global_rank = dist.get_rank() if world_size > 1 else 0
+    if global_rank == 0:
         log.info(f"GPU: {gpu_info['gpu_name']}  world_size={world_size}")
 
     model = cp_models.CellposeModel(gpu=True)
@@ -88,7 +89,8 @@ def run_distributed(args):
         dist.barrier()
 
     # Only rank 0 writes the CSV
-    if local_rank == 0:
+    global_rank = dist.get_rank() if world_size > 1 else 0
+    if global_rank == 0:
         total_imgs = per_rank_bs * world_size * args.n_iters
         throughput = total_imgs / t.elapsed
         log.info(

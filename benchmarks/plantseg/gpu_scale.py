@@ -53,7 +53,8 @@ def main():
         dist.init_process_group(backend="nccl")
 
     gpu_info = get_gpu_info()
-    if local_rank == 0:
+    global_rank = dist.get_rank() if world_size > 1 else 0
+    if global_rank == 0:
         log.info(f"GPU: {gpu_info['gpu_name']}  world_size={world_size}")
 
     model = PlantSegUNet3D(features=(32, 64, 128, 256)).to(device)
@@ -101,7 +102,8 @@ def main():
     if world_size > 1:
         dist.barrier()
 
-    if local_rank == 0:
+    global_rank = dist.get_rank() if world_size > 1 else 0
+    if global_rank == 0:
         throughput = per_rank_bs * world_size * args.n_iters / t.elapsed
         vol_str = "x".join(str(d) for d in VOL_SHAPE)
         log.info(f"n_gpus={world_size}  batch={args.batch_size}: {throughput:.2f} vol/s")

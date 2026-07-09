@@ -1,2 +1,3 @@
 model,hardware,mode,batch_size,n_gpus,throughput_img_per_sec,wall_time_s,peak_gpu_mem_gb,img_shape,status,gpu_name,cuda_version,arch,note
-plantseg,a100_80gb,infer,8,1,2.2862,34.992,27.6752,64x256x256,ok,NVIDIA A100 80GB PCIe,12.6,x86_64,
+plantseg,a100_80gb,infer,8,1,2.286,34.992,27.6752,64x256x256,ok,NVIDIA A100 80GB PCIe,12.6,x86_64,
+plantseg,a100_80gb,infer,8,2,4.525,17.6801,13.9747,64x256x256,ok,NVIDIA A100 80GB PCIe,12.6,x86_64,
