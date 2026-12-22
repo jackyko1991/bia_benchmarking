@@ -20,7 +20,7 @@ reference_workload:                  # used for the "time to solution" / placeme
 platforms:
   kirpc541_rtx4000:
     model: owned
-    capex_gbp: 1500                  # TODO: purchase price of GPU (or whole workstation share)
+    capex_gbp: 0                     # TODO: purchase price of GPU (or whole workstation share)
     gpus: 1
     lifetime_years: 5
     utilisation: 0.30
