@@ -8,11 +8,11 @@ backend: cuda
 memory_model: discrete
 transport: ssh
 hpcx_profile: kirpc602
-gpus_per_node: 1            # TODO: set from `bench probe kirpc602` (nvidia-smi -L)
+gpus_per_node: 2            # 2x NVIDIA RTX A4500 20 GB (nvidia-smi, 2026-12-22)
 remote_root: ~/bia_benchmarking
 cache_root: ~/.cache/bia_benchmark
 env:
   pixi_env: cuda
   install: pixi
 energy: true
-hardware_notes: "GPU model to be filled from sysinfo.json after the first probe."
+hardware_notes: "2x NVIDIA RTX A4500 20 GB (Ampere, GDDR6), x86_64 workstation."

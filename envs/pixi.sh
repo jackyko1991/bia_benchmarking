@@ -37,7 +37,7 @@ PATH=$(printf '%s' "$PATH" | tr ':' '\n' | grep -viE 'mambaforge|miniforge|minic
 export PATH
 
 if [[ -n "${BENCH_CACHE_ROOT:-}" ]]; then
-    mkdir -p "$BENCH_CACHE_ROOT"/{pixi,tmp,xdg,hf,torch,cellpose,miopen}
+    mkdir -p "$BENCH_CACHE_ROOT"/{pixi,tmp,xdg,hf,torch,cellpose,microsam,instanseg,miopen}
     export PIXI_CACHE_DIR="$BENCH_CACHE_ROOT/pixi"
     export UV_CACHE_DIR="$BENCH_CACHE_ROOT/pixi/uv"
     export TMPDIR="$BENCH_CACHE_ROOT/tmp"
@@ -45,6 +45,8 @@ if [[ -n "${BENCH_CACHE_ROOT:-}" ]]; then
     export HF_HOME="$BENCH_CACHE_ROOT/hf"
     export TORCH_HOME="$BENCH_CACHE_ROOT/torch"
     export CELLPOSE_LOCAL_MODELS_PATH="$BENCH_CACHE_ROOT/cellpose"
+    export MICROSAM_CACHEDIR="$BENCH_CACHE_ROOT/microsam"
+    export INSTANSEG_BIOIMAGEIO_PATH="$BENCH_CACHE_ROOT/instanseg"
     export MIOPEN_USER_DB_PATH="$BENCH_CACHE_ROOT/miopen"
     export MIOPEN_CUSTOM_CACHE_DIR="$BENCH_CACHE_ROOT/miopen"
 fi

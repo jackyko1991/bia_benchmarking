@@ -37,6 +37,19 @@ env = { LD_LIBRARY_PATH = "$CONDA_PREFIX/lib:$LD_LIBRARY_PATH" }
 [feature.bench.pypi-dependencies]
 cellpose = "==4.1.1"
 pytest = "*"
+instanseg-torch = "==0.1.2"
+micro-sam = "==2.0.2"          # μSAM2 (SAM2-based); its compiled deps come from conda-forge below
+# sam2 1.1.0 is sdist-only on PyPI and offline pack installs cannot build it: a pure-Python
+# wheel built once with SAM2_BUILD_CUDA=0 (no optional CUDA post-processing extension)
+sam2 = { path = "envs/wheels/sam2-1.1.0-py3-none-any.whl" }
+
+# micro-sam's C++ deps have no aarch64 wheels on PyPI; conda-forge builds them for every platform
+[feature.bench.dependencies]
+z5py = ">=3"
+bioimage-cpp = ">=0.10"
+python-elf = ">=0.9"
+antlr-python-runtime = "4.9.*"   # = pypi antlr4-python3-runtime (sam2 → hydra/omegaconf); sdist-only on PyPI
+iopath = "==0.1.10"                # sam2 dep; sdist-only on PyPI
 
 # NVIDIA, CUDA 12.6 runtime (x86_64 + aarch64/GH200): BMRC, Isambard-AI, kirpc*
 [feature.cuda]
@@ -69,6 +82,7 @@ system-requirements = { macos = "14.0" }
 [feature.mps.pypi-dependencies]
 torch = "==2.14.1"
 torchvision = "*"
+opencv-python-headless = "<5.1"   # 5.1 ships macOS 15 wheels only; 5.0 has macOS 13+
 
 # Snakemake for the plot rule (analysis only, any platform)
 [feature.analysis.pypi-dependencies]

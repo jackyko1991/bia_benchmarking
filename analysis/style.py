@@ -58,8 +58,11 @@ MODEL_LABELS = {
     "stardist": "StarDist",
     "noise2void": "Noise2Void",
     "plantseg": "PlantSeg (3D)",
+    "microsam2": "μSAM2",
+    "microsam2_3d": "μSAM2 (3D)",
+    "instanseg": "InstanSeg",
 }
-MODEL_ORDER = ["cellpose", "stardist", "noise2void", "plantseg"]
+MODEL_ORDER = ["cellpose", "microsam2", "instanseg", "stardist", "noise2void", "plantseg", "microsam2_3d"]
 
 ENERGY_HATCH = {"energy_counter": "", "avg_power_smoothed": "//"}
 

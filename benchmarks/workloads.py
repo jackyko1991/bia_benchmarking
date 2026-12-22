@@ -212,8 +212,104 @@ class PlantSeg(Workload):
                 self.model(s["x"])
 
 
+def _blobs(rng, n, c, h, w, n_obj=30):
+    """Synthetic fluorescence-like images in [0, 1]: Poisson background + bright discs."""
+    x = rng.poisson(10.0, (n, c, h, w)).astype(np.float32)
+    yy, xx = np.ogrid[:h, :w]
+    for i in range(n):
+        for _ in range(n_obj):
+            cy, cx, r = rng.integers(20, h - 20), rng.integers(20, w - 20), rng.integers(8, 20)
+            x[i, :, (yy - cy) ** 2 + (xx - cx) ** 2 < r ** 2] += rng.uniform(80, 200)
+    return np.clip(x, 0, 255) / 255.0
+
+
+class MicroSAM2(Workload):
+    """μSAM2 (micro-sam 2.x) automatic instance segmentation network: SAM2 Hiera encoder +
+    UniSAM2 decoder, batched, in micro-sam's own inference precision (bf16 on Ampere+/MI300+,
+    fp16 on Turing and MPS). The flow/watershed post-processing on the predicted maps runs on
+    the CPU per image and is not timed, as for StarDist (network throughput)."""
+
+    name = "microsam2"
+    shape = (512, 512)
+    modes = ("infer",)
+    model_type = "hvit_t_cells"     # micro-sam's default model (DEFAULT_MODEL)
+    scale_batch_size = 64
+
+    def setup(self, device, mode, ddp=False):
+        from micro_sam.v2.instance_segmentation import get_decoder
+        from micro_sam.v2.util import autocast
+
+        self.device, self.mode = device, mode
+        self.model = get_decoder(self.model_type, device=device).eval()
+        self._autocast = autocast
+
+    def _input(self, rng, bs):
+        x = _blobs(rng, bs, 1, *self.shape[-2:])                       # (B, 1, Y, X)
+        return np.repeat(x, 3, axis=1)[:, :, None]                    # (B, 3, Z=1, Y, X)
+
+    def prepare(self, bs, seed=0):
+        x = self._input(np.random.default_rng(seed), bs)
+        return {"x": torch.from_numpy(np.ascontiguousarray(x)).to(self.device)}
+
+    def step(self, s):
+        with torch.no_grad(), self._autocast(self.device):
+            self.model(s["x"])
+
+
+class MicroSAM2_3D(MicroSAM2):
+    """μSAM2 joint 3D segmentation of a volume: every z-slice through the SAM2 encoder, then the
+    UniSAM2 3D decoder (depth pooling across the stack). Batch = number of volumes."""
+
+    name = "microsam2_3d"
+    unit = "vol"
+    shape = (32, 512, 512)
+    default_batch_sizes = (1, 2, 4, 8, 16, 32)
+    default_n_iters = 5
+    scale_batch_size = 8
+
+    def _input(self, rng, bs):
+        z, y, x = self.shape
+        v = _blobs(rng, bs * z, 1, y, x).reshape(bs, z, y, x)         # (B, Z, Y, X)
+        return np.repeat(v[:, None], 3, axis=1)                       # (B, 3, Z, Y, X)
+
+
+class InstanSeg(Workload):
+    """InstanSeg fluorescence nuclei + cells model: the full pipeline (percentile normalisation,
+    network, instance extraction) runs on the device for the whole batch, so all of it is timed."""
+
+    name = "instanseg"
+    shape = (512, 512)
+    modes = ("infer",)
+    model_type = "fluorescence_nuclei_and_cells"
+    channels = 2                    # nuclear + membrane/cytoplasm channel
+    scale_batch_size = 64
+
+    def setup(self, device, mode, ddp=False):
+        from instanseg import InstanSeg as _InstanSeg
+
+        self.device, self.mode = device, mode
+        self.runner = _InstanSeg(self.model_type, device=str(device), verbosity=0)
+        self.model = self.runner.instanseg
+        self.pixel_size = float(self.model.pixel_size)   # inputs are at the model's pixel size
+        self._target = torch.tensor([1, 1])              # nuclei and cells ("all_outputs")
+
+    def prepare(self, bs, seed=0):
+        x = _blobs(np.random.default_rng(seed), bs, self.channels, *self.shape)
+        return {"x": torch.from_numpy(x).to(self.device)}
+
+    def step(self, s):
+        # = InstanSeg.eval_small_image (which takes one image at a time) for a whole batch:
+        # per-image percentile normalisation, then the TorchScript model under CUDA autocast.
+        from instanseg.utils.utils import percentile_normalize
+
+        with torch.no_grad():
+            x = torch.stack([percentile_normalize(i) for i in s["x"]])
+            with torch.autocast(self.device.type, enabled=self.device.type == "cuda"):
+                self.model(x, target_segmentation=self._target)
+
+
 WORKLOADS: Dict[str, Type[Workload]] = {
-    w.name: w for w in (Cellpose, StarDist, Noise2Void, PlantSeg)
+    w.name: w for w in (Cellpose, StarDist, Noise2Void, PlantSeg, MicroSAM2, MicroSAM2_3D, InstanSeg)
 }
 
 

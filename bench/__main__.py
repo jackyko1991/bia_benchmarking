@@ -148,9 +148,12 @@ def cmd_setup(a):
         # weights are fetched with the login node's own env (same arch-independent files)
         T.run(p, f"{cd} && envs/pixi.sh install --frozen -e {env}")
         py = f"envs/pixi.sh run --frozen -e {env} python"
-    print("[setup] prefetching Cellpose cpsam weights into the cache")
-    T.run(p, f"{cd} && export CELLPOSE_LOCAL_MODELS_PATH=$BENCH_CACHE_ROOT/cellpose && "
-             f"{py} -c 'from cellpose import models; models.CellposeModel(gpu=False); print(\"weights ok\")'")
+    # Compute nodes may be offline (BMRC): build each pretrained workload once on the CPU of
+    # the login node, which downloads its weights into the shared cache.
+    print("[setup] prefetching model weights (Cellpose, μSAM2, InstanSeg) into the cache")
+    caches = ("export CELLPOSE_LOCAL_MODELS_PATH=$BENCH_CACHE_ROOT/cellpose "
+              "MICROSAM_CACHEDIR=$BENCH_CACHE_ROOT/microsam INSTANSEG_BIOIMAGEIO_PATH=$BENCH_CACHE_ROOT/instanseg")
+    T.run(p, f"{cd} && {caches} && {py} -m benchmarks.prefetch")
     print("[setup] done")
 
 

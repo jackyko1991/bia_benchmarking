@@ -118,10 +118,11 @@ def render(p: Platform, job: Job, run_id: str, remote_root: str, cache_root: str
         *[f"export {k}={shlex.quote(v)}" for k, v in vars_.items()],
         *(p.env.get("modules") or []),
         # caches/TMPDIR under cache_root (same variables as envs/pixi.sh)
-        'mkdir -p "$BENCH_CACHE_ROOT"/{tmp,xdg,hf,torch,cellpose,miopen}',
+        'mkdir -p "$BENCH_CACHE_ROOT"/{tmp,xdg,hf,torch,cellpose,microsam,instanseg,miopen}',
         'export TMPDIR="$BENCH_CACHE_ROOT/tmp" XDG_CACHE_HOME="$BENCH_CACHE_ROOT/xdg"',
         'export HF_HOME="$BENCH_CACHE_ROOT/hf" TORCH_HOME="$BENCH_CACHE_ROOT/torch"',
         'export CELLPOSE_LOCAL_MODELS_PATH="$BENCH_CACHE_ROOT/cellpose"',
+        'export MICROSAM_CACHEDIR="$BENCH_CACHE_ROOT/microsam" INSTANSEG_BIOIMAGEIO_PATH="$BENCH_CACHE_ROOT/instanseg"',
         'export MIOPEN_USER_DB_PATH="$BENCH_CACHE_ROOT/miopen" MIOPEN_CUSTOM_CACHE_DIR="$BENCH_CACHE_ROOT/miopen"',
         'export PYTHONUNBUFFERED=1',
         # activation scripts (pixi shell-hook, pixi-pack activate.sh) are not nounset-safe:
