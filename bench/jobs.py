@@ -75,6 +75,10 @@ def _activation(p: Platform) -> str:
             "fi",
             "flock -u 9",
             f"source {d}/activate.sh",
+            # pixi-pack's activate.sh does not put the env's lib/ on the search path, so the pip
+            # torch wheel pulls in the OS libstdc++ first (BMRC: no GLIBCXX_3.4.32) and scipy
+            # then fails to import. The env ships a newer libstdc++; make it win.
+            'export LD_LIBRARY_PATH="$CONDA_PREFIX/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"',
         ])
     return f'eval "$(envs/pixi.sh shell-hook --frozen -e {env})"'
 

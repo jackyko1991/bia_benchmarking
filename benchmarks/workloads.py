@@ -88,11 +88,18 @@ class Cellpose(Workload):
                 yy, xx = np.ogrid[:h, :w]
                 img[(yy - cy) ** 2 + (xx - cx) ** 2 < r ** 2, 0] += rng.uniform(80, 200)
             imgs.append(np.clip(img, 0, 255).astype(np.uint8))
-        return {"imgs": imgs, "bs": batch_size}
+        # One (N, H, W, C) array, not a list: Cellpose loops over a list one image at a time, and
+        # its batch_size then only counts the ~9 tiles of one 512² image (GPU memory capped at
+        # ~1.7 GB on a GH200 whatever the batch). A stacked array is tiled as a whole, so a
+        # tile batch of TILES_PER_IMG × N puts all N images on the GPU in one forward pass.
+        return {"imgs": np.stack(imgs), "bs": batch_size}
+
+    TILES_PER_IMG = 9   # 512² at diameter 30 → 3×3 tiles of 256² with 10% overlap
 
     def step(self, s):
-        # Host pre/post-processing is part of a real Cellpose call and is timed, as before.
-        self.model.eval(s["imgs"], diameter=30, batch_size=s["bs"])
+        # Host pre/post-processing (normalisation, mask dynamics) is part of a real call and is timed.
+        self.model.eval(s["imgs"], diameter=30,  # [N,H,W,C] batch: no channel/z axis args
+                        batch_size=self.TILES_PER_IMG * s["bs"])
 
 
 class StarDist(Workload):

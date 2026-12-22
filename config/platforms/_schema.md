@@ -1,7 +1,7 @@
 # Platform files
 
-One YAML per machine. `bench` reads every `*.yaml` here; `enabled: false` hides a platform
-from `bench list` defaults but keeps it as a reserved slot.
+One YAML per machine. `bench` reads every `*.yaml` here; `enabled: false` marks a platform
+as inactive/reserved (`-` in `bench list`) while keeping its slot.
 
 | key | meaning |
 |-----|---------|

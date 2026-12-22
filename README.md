@@ -1,201 +1,179 @@
-# BIA Benchmark — multi-platform GPU benchmark for bioimage analysis
+# BIA Benchmark
 
-Throughput, memory, energy and multi-GPU scaling of four common bioimage-analysis (BIA) models
-on workstations, unified-memory desktops and HPC GPUs: NVIDIA (CUDA), AMD (ROCm) and Apple (MPS).
-One runner (`pixi run bench …`) renders the same job script for every machine; hardware,
-scheduler and environment live in one YAML per platform under [config/platforms/](config/platforms/).
+Throughput, memory, energy, and multi-GPU scaling benchmarks for four common bioimage-analysis (BIA) models across workstations, unified-memory desktops, and HPC GPUs (NVIDIA CUDA, AMD ROCm, and Apple MPS).
 
-## Models
+One CLI runner (`pixi run bench …`) renders the same job script for every machine. Hardware, scheduler, and environment details live in one YAML file per platform under [config/platforms/](config/platforms/). Every backend pins **PyTorch `2.14.1`** and **Cellpose `4.1.1`** so cross-platform differences reflect hardware and vendor runtime rather than framework versions.
 
-| Model | Task | Architecture | Input | Modes |
-|---|---|---|---|---|
-| Cellpose 4.1.1 (cpsam) | Cell segmentation | ViT-H + SAM decoder | 512×512 RGB | infer |
-| StarDist (PyTorch reimpl.) | Nucleus detection | UNet, prob/dist dual head (32 rays) | 256×256 | infer |
-| Noise2Void | Self-supervised denoising | 2D UNet (blind-spot) | 64×64 patches | train, infer |
-| PlantSeg | 3D cell segmentation | 3D UNet (GroupNorm) | 64×256×256 | train, infer |
+**Contents:** [Quickstart](#quickstart) · [Models & Suites](#models--suites) · [Supported Platforms](#supported-platforms) · [Reports & Cost Analysis](#reports--cost-analysis) · [Adding a Platform](#adding-a-platform) · [Safety & Environments](#safety-guards--environments) · [Repository Layout](#repository-layout) · [Technical Notes](docs/benchmark_notes.md)
 
-Workloads are defined once in [benchmarks/workloads.py](benchmarks/workloads.py); sizes, iteration
-counts and budgets in [config/benchmark_config.yaml](config/benchmark_config.yaml).
-
-## Platforms
-
-| Platform | Hardware | Tier | Arch | Backend | Memory | Transport | GPUs/node | Status |
-|---|---|---|---|---|---|---|---|---|
-| `kirpc541_rtx4000` | Quadro RTX 4000 8 GB | workstation | x86_64 | cuda | discrete | local | 1 | enabled |
-| `kirpc602` | workstation GPU (filled from `bench probe`) | workstation | x86_64 | cuda | discrete | ssh | 1 | enabled |
-| `bmrc_a100_40gb` | A100 40 GB (BMRC) | datacenter | x86_64 | cuda | discrete | slurm | 4 | enabled |
-| `bmrc_a100_80gb` | A100 80 GB PCIe (BMRC) | datacenter | x86_64 | cuda | discrete | slurm | 4 | enabled |
-| `bmrc_gh200` | GH200 144 GB HBM3e (BMRC) | datacenter | aarch64 | cuda | coherent | slurm | 2 | enabled |
-| `isambard_gh200` | GH200 (Isambard-AI) | datacenter | aarch64 | cuda | coherent | slurm | 4 | enabled |
-| `zenith_mi355x` | AMD MI355X 288 GB (Zenith, CSD3) | datacenter | x86_64 | rocm | discrete | slurm | 8 | enabled; account/RDS path still `TBD` |
-| `dgx_spark` | DGX Spark (GB10) | desktop_unified | aarch64 | cuda (CUDA 13) | unified | ssh | 1 | reserved |
-| `amd_halo` | AMD Strix Halo (gfx1151) | desktop_unified | x86_64 | rocm | unified | ssh | 1 | reserved |
-| `mac_studio` | Mac Studio (Apple Silicon) | desktop_unified | arm64 | mps | unified | ssh | 1 | reserved |
-| `macbook_pro` | MacBook Pro (Apple Silicon) | desktop_unified | arm64 | mps | unified | ssh | 1 | reserved |
-
-`pixi run bench list` prints this table from the YAML files, with a readiness check per platform.
-
-**Tiers** — `workstation` (discrete desktop GPU), `desktop_unified` (one SoC with CPU and GPU sharing
-memory: Mac, DGX Spark, Strix Halo), `datacenter` (HPC nodes under SLURM).
-**Memory models** — `discrete` (separate VRAM), `coherent` (GH200: HBM + LPDDR5X over NVLink-C2C,
-GPU-visible host memory), `unified` (single memory pool). Results are always tagged with platform,
-tier, vendor, backend, arch and memory model so plots can group by any of them.
+---
 
 ## Quickstart
 
-```bash
-pixi run bench list                                   # platforms, tiers, transports, readiness
-pixi run bench probe   <platform>                     # arch, GPUs, quota, paths on the target (read-only)
-pixi run bench setup   <platform>                     # push code, install env, prefetch Cellpose weights
-pixi run bench cost    <platform> --suite single      # upper-bound GPU-hours before you submit
-pixi run bench render  <platform> --suite smoke -v    # write job scripts to runs/ and print them
-pixi run bench run     <platform> --suite smoke --yes # run locally / over ssh, or sbatch (slurm needs --yes)
-pixi run bench status  <platform>                     # squeue for this platform's jobs
-pixi run bench fetch   <platform>                     # rsync results/<platform>/ back
-pixi run plot                                         # figures/ from everything in results/
-```
+**Prerequisites:** [pixi](https://pixi.sh) installed locally. Remote SSH and SLURM targets are reached through their `hpcx` profile (`bmrc`, `isambard-ai`, `zenith`, `kirpc602`, …), reusing an active login session you started yourself — `bench` never prompts for credentials.
 
-`--models a,b` limits the models; `--one-job` puts the whole `single` suite in one job instead of
-one job per model; `bench run --dry-run` renders and prints the cost without submitting.
-Remote platforms are reached through their hpcx profile (`bmrc`, `isambard-ai`, `zenith`, …),
-which reuses a login you started yourself; `bench` never prompts for credentials.
+| Command | Purpose |
+|---|---|
+| `pixi run bench list` | Show all platforms, tiers, transports, and readiness checks |
+| `pixi run bench probe <platform>` | Read-only check of target arch, GPUs, quotas, and paths |
+| `pixi run bench setup <platform>` | Push code, install the environment, and prefetch Cellpose weights |
+| `pixi run bench cost <platform> --suite <suite>` | Print upper-bound GPU-hours before submitting |
+| `pixi run bench render <platform> --suite <suite> -v` | Write rendered job scripts to `runs/` and print them |
+| `pixi run bench run <platform> --suite <suite> [--yes]` | Push and run locally/via SSH, or submit via `sbatch` (SLURM requires `--yes`) |
+| `pixi run bench status <platform>` | Check `squeue` for this platform's jobs (SLURM only) |
+| `pixi run bench fetch <platform>` | `rsync` `results/<platform>/` back and redact serials/UUIDs |
+| `pixi run plot` | Generate `figures/` and `figures/tables/` from `results/` |
+
+**Useful flags** (for `render`, `cost`, and `run`):
+- `--models a,b` — restrict the run to a comma-separated subset of models.
+- `--one-job` — combine the `single` suite into one job instead of one job per model.
+- `--dry-run` — (`run` only) render scripts and print cost without pushing or submitting.
+
+### Onboarding a new platform
+
+1. Run `bench probe <platform>` and fill in `remote_root`, `cache_root`, and `slurm.account` (if applicable) in its YAML until `bench list` reports `ok`.
+2. Run `bench setup <platform>`, then `bench run <platform> --suite preflight`.
+3. Run `--suite smoke` and verify `steps.tsv` and the CSVs (every row `ok`, sensible timings).
+4. Run `--suite single`, then `--suite scale` last (highest GPU-hour cost).
+
+> Validate changes on a known baseline (`kirpc541_rtx4000` and `bmrc_gh200`) before spending allocation on platforms not yet validated (such as Zenith).
+
+---
+
+## Models & Suites
+
+### Models
+
+Workloads are defined in [benchmarks/workloads.py](benchmarks/workloads.py); batch sizes, iteration counts, and time budgets live in [config/benchmark_config.yaml](config/benchmark_config.yaml).
+
+| Model | Task | Architecture | Input | Default modes |
+|---|---|---|---|---|
+| Cellpose 4.1.1 (`cpsam`) | Cell segmentation | ViT-H + SAM decoder | `512×512` RGB | `infer` |
+| StarDist (PyTorch reimpl.) | Nucleus detection | UNet, prob/dist dual head (32 rays) | `256×256` | `infer` |
+| Noise2Void | Self-supervised denoising | 2D UNet (blind-spot) | `64×64` patches | `train`, `infer` |
+| PlantSeg | 3D cell segmentation | 3D UNet (GroupNorm) | `64×256×256` | `train`, `infer` |
 
 ### Suites
 
-| Suite | What | When |
+Every job runs `preflight` first and aborts immediately if it fails.
+
+| Suite | What it runs | When to use |
 |---|---|---|
-| `preflight` | backend check, conv2d/conv3d/matmul/fp16 on device vs CPU (catches silent CPU fallback), one forward pass per model; `--dist` adds an NCCL/RCCL all_reduce | first contact with a new platform (≈5 min job) |
-| `smoke` | every model/mode at batch 1, 2 with 2 iterations | after setup, before any full run |
-| `single` | full batch-size sweep on 1 GPU until the first non-ok point | main result |
-| `scale` | fixed global batch over 1/2/4/8 GPUs (DDP via `torch.distributed.run`), clipped to `gpus_per_node` | multi-GPU scaling |
+| `preflight` | Backend check, `conv2d`/`conv3d`/`matmul`/`fp16` on device vs CPU (catches silent CPU fallback), and one forward pass per model (`--dist` adds an NCCL/RCCL `all_reduce`) | First contact with a new platform (~1–5 min runtime; 10 min timeout) |
+| `smoke` | Every model/mode at batch sizes `1, 2` with `2` iterations | After `setup`, before any full sweep |
+| `single` | Full single-GPU batch-size sweep, stopping at the first non-`ok` point (OOM, timeout, etc.) | Main throughput & memory result |
+| `scale` | Fixed global batch across `1/2/4/8` GPUs (clipped to `gpus_per_node`) via `torch.distributed.run --standalone` | Multi-GPU DDP scaling |
 
-Every job runs preflight first. Results go to `results/<platform>/<run_id>/<model>/{batch,gpu}_scale_<mode>.csv`
-plus `sysinfo.json` (GPU memory size/type, power limit, clocks, host memory, CPU), `env.json`
-(package versions, relevant env vars) and `steps.tsv` (exit code and duration of every step).
+### Outputs
 
-### Recommended order on a new platform
+Each run writes to `results/<platform>/<run_id>/`:
+- `<model>/batch_scale_<mode>.csv` and `<model>/gpu_scale_<mode>.csv` — per-point throughput, memory, timing variance, energy (`batch` only), and status.
+- `sysinfo.json` — GPU memory size/type, power limit, clocks, host memory, and CPU info.
+- `env.json` — exact package versions and relevant environment variables.
+- `steps.tsv` — exit code and duration for every step.
+- `queue.tsv` — submit/start timestamps and node info (SLURM jobs only), used for queue-wait planning.
 
-1. `bench probe` → fill `remote_root`, `cache_root`, `slurm.account` in the YAML until `bench list` says `ok`.
-2. `bench setup`, then `bench run --suite preflight`, then `--suite smoke`.
-3. Check `steps.tsv` and the smoke CSVs (every row `ok`, sensible timings), then `--suite single`.
-4. `--suite scale` last (most GPU-hours).
+`bench fetch` automatically redacts device serial numbers and UUIDs from `sysinfo.json` and `env.json` so results are safe to commit.
 
-On the workstation and on BMRC GH200 (known baseline) run the new runner end-to-end first and
-compare with the legacy numbers before spending allocation on platforms not yet validated (Zenith).
+---
 
-## Adding a platform
+## Supported Platforms
 
-1. Copy the closest file in `config/platforms/` to `<name>.yaml`; keys are documented in
-   [config/platforms/_schema.md](config/platforms/_schema.md) (tier, arch, vendor, backend,
-   memory_model, transport, hpcx_profile, gpus_per_node, remote_root, cache_root, env, slurm, warmup, energy).
-2. `remote_root` / `cache_root` may use shell variables; they are expanded on the target.
-   Put `cache_root` on project/scratch space, never the small `$HOME` quota.
-3. For SLURM set `slurm.gpu_flag` (e.g. `--gres=gpu:{n}` or `--gpus={n}`), `partition`, `account`.
-4. `pixi run bench list` must show `ok` (placeholders containing `TBD` are reported); then follow
-   the recommended order above. `pixi run -e cuda test` checks that every platform renders valid job scripts.
+`pixi run bench list` prints the live registry directly from [config/platforms/](config/platforms/), including readiness checks.
 
-## Measurement methodology
+### Active platforms
 
-- **Same work everywhere.** Each workload builds inputs and targets on the device in `prepare()`
-  (not timed); `step()` is one timed iteration. Cellpose is the exception by design: its host
-  pre/post-processing is part of a real `model.eval` call and is timed.
-- **Adaptive warmup.** At least `warmup.min` iterations, then until two consecutive iterations agree
-  within 5 %, at most `warmup.max` (default 3/20; Zenith 5/30 for MIOpen kernel search). The number
-  used is recorded in `warmup_iters_used`. The scale suite uses a fixed count so all ranks stay in step.
-- **Timing.** Throughput = `batch × n_iters / total_s`, where `total_s` is wall time between a
-  device sync before and after the loop. Per-iteration times come from CUDA/HIP (and MPS where available)
-  events recorded without extra host syncs; they give `iter_time_mean_s`, `iter_time_std_s` and the CV.
-  `cudnn.benchmark` (MIOpen autotuning on ROCm) is on everywhere.
-- **Memory** (`mem_metric` column):
-  - `allocator_peak` — `torch.cuda.max_memory_allocated` (CUDA and ROCm): tensors only, excludes
-    the caching-allocator reserve and the CUDA/HIP context.
-  - `driver_alloc` — peak of `torch.mps.driver_allocated_memory` polled every 20 ms (MPS): everything
-    the Metal driver allocated for the process, so it is larger than an allocator peak.
-  - `none` — CPU runs.
-  Do not compare memory or throughput-per-GB across different `mem_metric` values without saying so.
-- **Energy** (`--energy`, per-platform `energy: true`; `energy_method` column):
-  - `energy_counter` — hardware energy counter read before/after the timed loop
-    (NVML `nvmlDeviceGetTotalEnergyConsumption`, amdsmi `amdsmi_get_energy_count`), in-process, no subprocess.
-  - `avg_power_smoothed` — fallback: driver average power polled every 100 ms × duration. Smoothed;
-    misses short peaks, so it is reported separately.
-  - `none` — not measured (Apple, CPU, or no reader). Multi-GPU energy is the sum over ranks.
-- **Status** column: `ok`, `oom`, `unsupported_op` (operator/dtype not implemented on this backend,
-  no kernel image for this GPU), `timeout` (per-point watchdog), `error` (anything else). OOM is
-  detected from `torch.OutOfMemoryError` first, then from the CUDA/HIP/MPS error text. A non-ok
-  point is written to the CSV with `error_msg` and ends that model's batch sweep; the job moves on to the next model.
-- **Pinned software.** torch **2.14.1** and cellpose **4.1.1** in every bench environment:
-  `cuda` (CUDA 12.6 wheels; x86_64 + aarch64), `cuda13` (CUDA 13 wheels; DGX Spark sm_121),
-  `rocm` (ROCm 7.2 wheels; MI355X gfx950, later Strix Halo), `mps` (macOS arm64). Cross-platform
-  differences are therefore hardware and vendor runtime, not framework version. `env.json` records
-  the exact versions of each run.
+| Platform | Hardware | Tier / Memory | Backend (Arch) | Transport (GPUs) | Notes |
+|---|---|---|---|---|---|
+| `kirpc541_rtx4000` | Quadro RTX 4000 8 GB | workstation / discrete | cuda (`x86_64`) | local (1) | Expect early OOM on Cellpose / PlantSeg |
+| `kirpc602` | Workstation GPU | workstation / discrete | cuda (`x86_64`) | ssh (1) | Hardware filled from `bench probe` |
+| `bmrc_a100_40gb` | A100 40 GB (BMRC) | datacenter / discrete | cuda (`x86_64`) | slurm (4) | `gpu_a100_40gb` |
+| `bmrc_a100_80gb` | A100 80 GB PCIe (BMRC) | datacenter / discrete | cuda (`x86_64`) | slurm (4) | `gpu_a100_80gb` |
+| `bmrc_gh200` | GH200 144 GB HBM3e (BMRC) | datacenter / coherent | cuda (`aarch64`) | slurm (2) | Uses `pixi-pack` (`install: pack`) |
+| `isambard_gh200` | GH200 (Isambard-AI) | datacenter / coherent | cuda (`aarch64`) | slurm (4) | `workq`; caches in `$SCRATCHDIR` |
+| `zenith_mi355x` | AMD MI355X 288 GB (Zenith, CSD3) | datacenter / discrete | rocm (`x86_64`) | slurm (8) | Account set; RDS paths still `TBD` |
 
-### Methodology change vs the legacy BMRC results
+### Reserved platforms
 
-The old per-model `gpu_scale.py` scripts generated each batch with NumPy on the host *inside* the
-timed loop, so their numbers were host-bound: StarDist 1-GPU `gpu_scale` reached 307 img/s on GH200
-while `batch_scale` on the same GPU measured ~3000 img/s. Legacy GPU-scaling numbers are therefore not
-comparable with anything new, and the `scale` suite is re-run on every platform (including BMRC).
-The new `benchmarks/sweep.py` keeps the legacy `batch_scale` step semantics, so single-GPU sweeps
-remain comparable apart from the framework upgrade.
+Defined with `enabled: false` (marked `-` in `bench list`):
 
-## Environments
+| Platform | Hardware | Tier / Memory | Backend (Arch) | Transport (GPUs) | Notes |
+|---|---|---|---|---|---|
+| `dgx_spark` | DGX Spark (GB10) | desktop_unified / unified | cuda (`aarch64`) | ssh (1) | Uses `cuda13` env (`sm_121`) |
+| `amd_halo` | AMD Strix Halo (`gfx1151`) | desktop_unified / unified | rocm (`x86_64`) | ssh (1) | Verify `gfx1151` arch support |
+| `mac_studio` | Mac Studio (Apple Silicon) | desktop_unified / unified | mps (`arm64`) | ssh (1) | Energy not measured (`none`) |
+| `macbook_pro` | MacBook Pro (Apple Silicon) | desktop_unified / unified | mps (`arm64`) | ssh (1) | Energy not measured (`none`) |
 
-- [`envs/pixi.sh`](envs/pixi.sh) wraps pixi on every target. It keeps one pixi binary per OS/arch
-  in `~/.pixi/bin-<os>-<arch>/` (BMRC shares `$HOME` between x86 login nodes and aarch64 GH200 nodes,
-  so a single `~/.pixi/bin/pixi` gave `Exec format error`), strips conda from `PATH`, and when
-  `BENCH_CACHE_ROOT` is set sends every cache and `TMPDIR` (pixi, uv, HF, torch, Cellpose weights,
-  MIOpen db) under it.
-- `env.install: pixi` — `pixi install --frozen -e <env>` on the login node (same arch as the compute nodes).
-- `env.install: pack` — BMRC GH200: no aarch64 login node and offline compute nodes. `bench setup`
-  builds a self-extracting [pixi-pack](https://github.com/Quantco/pixi-pack) for `linux-aarch64`
-  on the x86 login node; the job unpacks it once into `$BENCH_CACHE_ROOT/envs/` and sources `activate.sh`.
+- **Tiers:** `workstation` (discrete desktop GPU), `desktop_unified` (shared CPU/GPU SoC memory), `datacenter` (HPC nodes under SLURM).
+- **Memory models:** `discrete` (separate VRAM), `coherent` (GH200 HBM + LPDDR5X over NVLink-C2C), `unified` (single CPU/GPU memory pool).
 
-## Cost safety
+Results are always tagged with `platform`, `tier`, `vendor`, `backend`, `arch`, and `memory_model` so reports can group by any dimension.
 
-GPU time is billed even when idle (Zenith charges per allocated GPU-hour).
+---
 
-- `bench run` on a SLURM platform refuses to submit without `--yes`; `bench cost` shows the upper bound first.
-- Job scripts use `set -euo pipefail` and an ERR trap; preflight runs first under `timeout` and a
-  failure ends the job immediately.
-- Every model/mode step runs under `timeout` (`model_budget_s`, smoke 240 s, scale 900 s); each
-  batch-size point has a watchdog (`point_timeout_s`). A failed step is logged in `steps.tsv` and the
-  job continues with the next one.
-- `#SBATCH --time` is the sum of step budgets + preflight + a fixed margin, never more.
-- `bench setup` and `bench run` refuse platforms with placeholder (`TBD`) accounts or paths.
+## Reports & Cost Analysis
 
-## Legacy results (torch 2.6, BMRC)
-
-GH200 vs A100 80 GB, 1 GPU, from the original BMRC Snakemake runs (CUDA 12.6, PyTorch 2.6.0+cu126).
-Single-GPU batch-sweep numbers; see the methodology note above for why legacy GPU-scaling numbers are not reused.
-
-| Model | Task | GH200 | A100 80GB | Speedup |
-|---|---|---|---|---|
-| Cellpose (cpsam) | Inference | ~7.0 img/s | ~4.8 img/s | **1.5×** |
-| StarDist | Inference (peak) | 3062 img/s | 1366 img/s | **2.2×** |
-| Noise2Void | Training | 2484 img/s | 1123 img/s | **2.2×** |
-| PlantSeg 3D | Training | ~4.1 vol/s | 2.2 vol/s | **1.9×** |
-
-The GH200's 144 GB HBM3e removes the memory cliff that limits A100 80 GB on large 3D volumes
-(PlantSeg at batch 8 uses 68 GB on A100). Raw data: [results/gh200/](results/gh200/),
-[results/a100_80gb/](results/a100_80gb/).
-
-## Repo layout
-
-```
-bench/                 runner: platform registry, job rendering, transport (local / hpcx ssh / sbatch)
-benchmarks/sweep.py    single entry point: batch sweep (1 device) and GPU-count scaling (torchrun)
-benchmarks/workloads.py  the four workloads (setup / prepare / step)
-benchmarks/preflight.py  fail-fast device and model checks
-benchmarks/common/     device layer (cuda/rocm/mps/cpu), CSV schema, energy, sysinfo
-benchmarks/<model>/    model definitions (StarDist, N2V, PlantSeg UNets)
-config/                benchmark_config.yaml (workload) + platforms/*.yaml (hardware)
-envs/pixi.sh           arch-aware pixi wrapper
-analysis/              plot_results.py — results/ CSVs → figures/
-results/  figures/     CSV outputs per platform/run, generated plots
-runs/                  rendered job scripts (git-ignored)
-tests/                 unit tests (pixi run -e cuda test)
-docs/                  methodology and porting notes
+```bash
+pixi run plot
+# or with options:
+python analysis/plot_results.py --results-dir results --figures-dir figures \
+    --all-runs --include-legacy --costs config/costs.yaml
 ```
 
-See [docs/benchmark_notes.md](docs/benchmark_notes.md) for porting pitfalls (aarch64 wheels,
-TensorFlow-free StarDist, Cellpose v4 API) and multi-platform notes (ROCm, MPS, unified memory).
+[analysis/plot_results.py](analysis/plot_results.py) generates:
+- **Figures (`figures/`):** per-platform batch scaling, peak throughput by tier and architecture class, throughput per GB (split by `mem_metric`), energy efficiency, status heatmap, multi-GPU scaling, and placement scatter (time-to-solution vs £/image).
+- **Tables (`figures/tables/`):** CSV and Markdown summaries for `peak_throughput`, `gpu_variants`, `planning`, `memory_frontier` (+ `memory_frontier_matrix`), and `placement` (`placement.md`).
+
+[config/costs.yaml](config/costs.yaml) models owned TCO (amortised capex/opex + measured electricity) vs allocated HPC GPU-hour rates, combined with measured wait times from `results/*/queue.tsv` (falling back to configured defaults). Fill in the `TODO` monetary values before quoting cost figures.
+
+Key CLI flags:
+- `--all-runs` — plot every `run_id` instead of only the latest per platform/model/mode.
+- `--include-legacy` — include pre-platform legacy BMRC runs alongside newer runs.
+- `--costs <path>` — override the cost model YAML.
+
+---
+
+## Adding a Platform
+
+1. Copy the closest file in [config/platforms/](config/platforms/) to `<name>.yaml`. Field descriptions are in [config/platforms/_schema.md](config/platforms/_schema.md).
+2. Set `remote_root` and `cache_root` (shell variables are expanded on the target). Always place `cache_root` on project or scratch space, never a small `$HOME` quota.
+3. For SLURM clusters, set `slurm.gpu_flag` (e.g. `--gres=gpu:{n}` or `--gpus={n}`), `partition`, and `account`.
+4. Confirm `pixi run bench list` reports `ok` (any `TBD` placeholders are flagged), then run `pixi run -e cuda test` to verify every platform renders valid job scripts.
+
+---
+
+## Safety Guards & Environments
+
+**Cost safety** (GPU time is billed even when idle):
+- `bench run` refuses to submit SLURM jobs without `--yes`; run `bench cost` first to inspect the upper bound.
+- Generated scripts use `set -euo pipefail` with an `ERR` trap and run `preflight` first under a timeout — any failure terminates the job immediately.
+- Every model/mode step runs under `timeout` (`model_budget_s`, smoke 240 s, scale 900 s) with a per-point watchdog (`point_timeout_s`). Failed steps are logged in `steps.tsv` and skipped so remaining models still run.
+- `#SBATCH --time` equals the sum of step budgets plus preflight and a fixed setup margin.
+- `bench setup` and `bench run` refuse platforms that still have `TBD` placeholders.
+
+**Environments:**
+- [envs/pixi.sh](envs/pixi.sh) wraps `pixi` on every target. It stores one binary per OS/arch in `~/.pixi/bin-<os>-<arch>/` (avoiding `Exec format error` on shared `$HOME` filesystems), strips conda from `PATH`, and redirects caches and `TMPDIR` under `BENCH_CACHE_ROOT`.
+- `env.install: pixi` installs directly on the login node with `pixi install --frozen -e <env>`.
+- `env.install: pack` builds a self-extracting [pixi-pack](https://github.com/Quantco/pixi-pack) archive for the target arch (used for BMRC GH200, where login nodes are x86 and compute nodes are offline); jobs unpack it once under `flock` into `$BENCH_CACHE_ROOT/envs/`.
+
+For full measurement methodology (adaptive warmup, memory metrics, energy loop, failure statuses), ROCm/MPS/unified-memory caveats, porting pitfalls, and legacy PyTorch 2.6 BMRC results, see [docs/benchmark_notes.md](docs/benchmark_notes.md).
+
+---
+
+## Repository Layout
+
+```text
+bench/                   CLI runner, platform registry, job rendering, transport (local / ssh / sbatch)
+benchmarks/sweep.py      Single entry point: batch sweep (1 device) and GPU scaling (torchrun)
+benchmarks/workloads.py  Four model workloads (setup / prepare / step)
+benchmarks/preflight.py  Fail-fast device, op, model, and distributed checks
+benchmarks/common/       Device abstraction (cuda/rocm/mps/cpu), CSV schema, energy, sysinfo
+benchmarks/<model>/      Model definitions (StarDist, Noise2Void, PlantSeg UNets)
+config/                  benchmark_config.yaml, costs.yaml, and platforms/*.yaml
+envs/pixi.sh             Arch-aware pixi wrapper and cache redirection
+analysis/                plot_results.py, cost/table helpers, styling (results/ → figures/)
+results/  figures/       Raw CSV/JSON/TSV outputs per platform/run; generated PNGs and tables
+runs/                    Rendered job scripts (git-ignored)
+tests/                   Unit tests (pixi run -e cuda test)
+docs/                    Technical notes, backend caveats, and legacy BMRC baseline
+```

@@ -15,6 +15,7 @@ Suites: preflight | smoke | single | scale.  --models a,b limits models.
 from __future__ import annotations
 
 import argparse
+import re
 import shlex
 import subprocess
 import sys
@@ -89,6 +90,38 @@ def cmd_probe(a):
     print(T.run(p, script, capture=True, check=False).stdout)
 
 
+def _build_pack(env: str, plat: str, arch: str) -> Path:
+    """Build (or reuse) ~/.cache/bia_benchmark/packs/<env>-<arch>.sh and verify its metadata."""
+    out_dir = Path.home() / ".cache" / "bia_benchmark" / "packs"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    out = out_dir / f"{env}-{arch}.sh"
+    lock = ROOT / "pixi.lock"
+    stamp = out.with_suffix(".lock-sha")
+    import hashlib
+
+    sha = hashlib.sha256(lock.read_bytes()).hexdigest()
+    if not (out.exists() and stamp.exists() and stamp.read_text() == sha):
+        print(f"[setup] building pixi-pack {env} for {plat} locally → {out}")
+        subprocess.run(["pixi", "exec", "pixi-pack", "-e", env, "-p", plat, "--create-executable",
+                        "--use-cache", str(out_dir.parent / "pixi-pack-cache"), "-o", str(out), str(ROOT)],
+                       check=True)
+        stamp.write_text(sha)
+    _verify_pack(out)
+    return out
+
+
+def _verify_pack(path: Path) -> None:
+    """The bundle's channel metadata must be real JSON, not NUL bytes."""
+    script = (f"f={shlex.quote(str(path))}; b=$(grep -anm1 '^@@END_HEADER@@' $f | cut -d: -f1); "
+              f"e=$(grep -anm1 '^@@END_ARCHIVE@@' $f | cut -d: -f1); "
+              f"sed -n \"$((b+1)),$((e-1))p\" $f | base64 -d | tar -xOf - pixi-pack.json")
+    r = subprocess.run(["bash", "-c", script], capture_output=True, text=True)
+    txt = r.stdout.strip()
+    if not txt.startswith("{"):
+        raise SystemExit(f"pack {path} failed verification (pixi-pack.json = {txt[:40]!r}); delete it and rerun")
+    print(f"[setup] pack verified: {txt}")
+
+
 def cmd_setup(a):
     p = get_platform(a.platform)
     _check_ready(p, for_submit=True)
@@ -102,14 +135,16 @@ def cmd_setup(a):
         T.run(p, f"{cd} && envs/pixi.sh install --frozen -e {env}")
         py = f"envs/pixi.sh run --frozen -e {env} python"
     else:
-        # Target arch differs from the login node and compute nodes are offline: pack on the
-        # login node for the target arch; the job unpacks it into $BENCH_CACHE_ROOT/envs.
+        # Target arch differs from the login node and compute nodes are offline: build a
+        # self-extracting pixi-pack bundle HERE (local disk), verify it, then upload it.
+        # Building it on the cluster's GPFS produced zero-filled metadata files (BMRC job
+        # 38351498: repodata.json all NUL bytes), so the cluster only receives a checked file.
         plat = {"aarch64": "linux-aarch64", "x86_64": "linux-64"}[p.arch]
-        pack = f"$BENCH_CACHE_ROOT/packs/{env}-{p.arch}.sh"
-        print(f"[setup] pixi-pack {env} for {plat} → {pack}")
-        T.run(p, f"{cd} && mkdir -p $BENCH_CACHE_ROOT/packs && rm -rf $BENCH_CACHE_ROOT/envs/{env}-{p.arch} && "
-                 f"envs/pixi.sh exec pixi-pack -e {env} -p {plat} --create-executable "
-                 f"--use-cache $BENCH_CACHE_ROOT/pixi/pack -o {pack} .")
+        local = _build_pack(env, plat, p.arch)
+        remote_pack = f"{cache_root}/packs/{env}-{p.arch}.sh"
+        print(f"[setup] uploading {local.name} ({local.stat().st_size / 1e9:.1f} GB) → {remote_pack}")
+        T.run(p, f"mkdir -p {shlex.quote(cache_root)}/packs && rm -rf {shlex.quote(cache_root)}/envs/{env}-{p.arch}")
+        T.push_file(p, local, remote_pack)
         # weights are fetched with the login node's own env (same arch-independent files)
         T.run(p, f"{cd} && envs/pixi.sh install --frozen -e {env}")
         py = f"envs/pixi.sh run --frozen -e {env} python"
@@ -178,7 +213,7 @@ def cmd_run(a):
     else:
         for j, path in scripts:
             r = T.run(p, f"cd {shlex.quote(remote_root)} && sbatch --parsable {shlex.quote(rel(path))}",
-                      capture=True)
+                      capture=True, retry=False)  # never resubmit
             print(f"[submit] {p.name} {j.tag}: job {r.stdout.strip().splitlines()[-1]}")
     print(f"[run] run_id={run_id}  results → results/{p.name}/{run_id}/")
 
@@ -192,6 +227,35 @@ def cmd_status(a):
                 check=False).stdout)
 
 
+def _account_names(p) -> dict[str, str]:
+    """Login name and project/group path segment on the platform → placeholders.
+
+    Results go to a public repo; cluster account names show up in paths and env vars
+    (e.g. /home/<project>/<user>.<project>, SLURM_JOB_USER)."""
+    out = T.run(p, 'id -un; echo "$HOME"', capture=True).stdout.split()
+    user, home = out[-2], out[-1]
+    names = {user: "<user>"}
+    parts = [x for x in home.split("/") if x and x not in ("home", "users", "gpfs", user)]
+    for seg in parts:                      # e.g. a project id in /home/<project>/<user>.<project>
+        if seg in user and len(seg) >= 4:
+            names[seg] = "<project>"
+    return names
+
+
+def _scrub_account_names(p, dest: Path) -> None:
+    names = _account_names(p)
+    order = sorted(names, key=len, reverse=True)   # the full user name before its project part
+    pat = re.compile("|".join(re.escape(n) for n in order))
+    n = 0
+    for f in dest.rglob("*"):
+        if f.is_file() and f.suffix in (".json", ".log", ".tsv", ".csv", ".txt", ".out", ".err"):
+            txt = f.read_text(errors="replace")
+            new = pat.sub(lambda m: names[m.group(0)], txt)
+            if new != txt:
+                f.write_text(new); n += 1
+    print(f"[fetch] replaced account names with placeholders in {n} file(s)")
+
+
 def cmd_fetch(a):
     p = get_platform(a.platform)
     remote_root, _ = _roots(p)
@@ -202,6 +266,7 @@ def cmd_fetch(a):
     from benchmarks.common.sysinfo import redact
     for f in list(dest.glob("*/sysinfo.json")) + list(dest.glob("*/env.json")):
         f.write_text(json.dumps(redact(json.loads(f.read_text())), indent=1, default=str))
+    _scrub_account_names(p, dest)
     for d in sorted(dest.iterdir()):
         if d.is_dir():
             done = sorted(x.name.removeprefix(".done_") for x in d.glob(".done_*"))

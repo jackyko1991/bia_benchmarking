@@ -1,0 +1,2 @@
+tag	job_id	n_gpus	submit	start	partition	node
+smoke	38353029	1	2026-12-22T11:00:31	2026-12-22T11:35:45	gpu_gh200_bmrc	compgh008
