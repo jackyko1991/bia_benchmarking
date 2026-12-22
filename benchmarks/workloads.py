@@ -1,0 +1,217 @@
+"""Workload registry: one class per BIA model.
+
+Each workload separates three things so every platform measures the same work:
+  setup(device, mode, ddp)  build model / optimiser once
+  prepare(batch_size)       build all inputs + targets ON THE DEVICE (not timed)
+  step(state)               one timed iteration
+
+Step semantics match the original per-model batch_scale.py scripts exactly, so new numbers
+are comparable to the existing BMRC baselines. (The old gpu_scale.py scripts regenerated
+inputs on the host inside the timed loop; that is no longer done.)
+"""
+
+from __future__ import annotations
+
+from typing import Any, Dict, Type
+
+import numpy as np
+import torch
+import torch.optim as optim
+
+
+class Workload:
+    name: str = ""
+    unit: str = "img"
+    modes = ("infer",)
+    default_batch_sizes = (1, 2, 4, 8, 16, 32, 64, 128, 256)
+    default_n_iters = 10
+    scale_batch_size = 64          # global batch for the GPU-count scaling suite
+
+    def __init__(self):
+        self.device = None
+        self.mode = "infer"
+        self.model = None
+        self.optimizer = None
+
+    @property
+    def shape_str(self) -> str:
+        return "x".join(str(d) for d in self.shape)
+
+    def setup(self, device: torch.device, mode: str, ddp: bool = False) -> None:
+        raise NotImplementedError
+
+    def prepare(self, batch_size: int, seed: int = 0) -> Any:
+        raise NotImplementedError
+
+    def step(self, state: Any) -> None:
+        raise NotImplementedError
+
+    # helpers
+    def _wrap_ddp(self, ddp: bool):
+        if ddp:
+            from torch.nn.parallel import DistributedDataParallel as DDP
+
+            ids = [self.device.index] if self.device.type == "cuda" else None
+            self.model = DDP(self.model, device_ids=ids)
+
+    def _fwd_bwd(self, loss_fn):
+        self.optimizer.zero_grad()
+        loss_fn().backward()
+        self.optimizer.step()
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+
+
+class Cellpose(Workload):
+    name = "cellpose"
+    shape = (512, 512)
+    modes = ("infer",)
+    scale_batch_size = 64
+
+    def setup(self, device, mode, ddp=False):
+        from cellpose import models as cp_models
+
+        self.device, self.mode = device, mode
+        use_gpu = device.type in ("cuda", "mps")
+        self.model = cp_models.CellposeModel(gpu=use_gpu, device=device if use_gpu else None)
+
+    def prepare(self, batch_size, seed=0):
+        rng = np.random.default_rng(seed)
+        h, w = self.shape
+        imgs = []
+        for _ in range(batch_size):
+            img = rng.poisson(10.0, (h, w, 3)).astype(np.float32)
+            for _ in range(30):
+                cy, cx = rng.integers(20, h - 20), rng.integers(20, w - 20)
+                r = rng.integers(8, 20)
+                yy, xx = np.ogrid[:h, :w]
+                img[(yy - cy) ** 2 + (xx - cx) ** 2 < r ** 2, 0] += rng.uniform(80, 200)
+            imgs.append(np.clip(img, 0, 255).astype(np.uint8))
+        return {"imgs": imgs, "bs": batch_size}
+
+    def step(self, s):
+        # Host pre/post-processing is part of a real Cellpose call and is timed, as before.
+        self.model.eval(s["imgs"], diameter=30, batch_size=s["bs"])
+
+
+class StarDist(Workload):
+    name = "stardist"
+    shape = (256, 256)
+    modes = ("infer", "train")
+    scale_batch_size = 64
+
+    def setup(self, device, mode, ddp=False):
+        from benchmarks.stardist.stardist_torch import StarDistTorch
+
+        self.device, self.mode = device, mode
+        self.model = StarDistTorch(features=(32, 64, 128, 256)).to(device)
+        self.model.train() if mode == "train" else self.model.eval()
+        self._wrap_ddp(ddp and mode == "train")
+        self.optimizer = optim.Adam(self.model.parameters(), lr=1e-4)
+
+    def prepare(self, bs, seed=0):
+        from benchmarks.stardist.stardist_torch import StarDistTorch
+
+        rng = np.random.default_rng(seed)
+        x = torch.from_numpy(rng.poisson(10.0, (bs, 1, *self.shape)).astype(np.float32) / 255.0)
+        s = {"x": x.to(self.device)}
+        if self.mode == "train":
+            d = self.device
+            s["prob_t"] = torch.zeros(bs, 1, *self.shape, device=d)
+            s["dist_t"] = torch.ones(bs, StarDistTorch.N_RAYS, *self.shape, device=d) * 5.0
+            s["mask"] = (torch.rand(bs, 1, *self.shape, device=d) > 0.9).float()
+        return s
+
+    def step(self, s):
+        if self.mode == "train":
+            from benchmarks.stardist.stardist_torch import stardist_loss
+
+            def loss():
+                prob, dist = self.model(s["x"])
+                return stardist_loss(prob, dist, s["prob_t"], s["dist_t"], s["mask"])
+
+            self._fwd_bwd(loss)
+        else:
+            with torch.no_grad():
+                self.model(s["x"])
+
+
+class Noise2Void(Workload):
+    name = "noise2void"
+    shape = (64, 64)
+    modes = ("train", "infer")
+    default_batch_sizes = (1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024)
+    scale_batch_size = 256
+
+    def setup(self, device, mode, ddp=False):
+        from benchmarks.noise2void.n2v_model import N2VUNet
+
+        self.device, self.mode = device, mode
+        self.model = N2VUNet(features=(32, 64, 128, 256)).to(device)
+        self.model.train() if mode == "train" else self.model.eval()
+        self._wrap_ddp(ddp and mode == "train")
+        self.optimizer = optim.Adam(self.model.parameters(), lr=1e-4)
+
+    def prepare(self, bs, seed=0):
+        rng = np.random.default_rng(seed)
+        p = rng.poisson(10.0, (bs, 1, *self.shape)).astype(np.float32) / 255.0
+        return {"x": torch.from_numpy(p).to(self.device)}
+
+    def step(self, s):
+        if self.mode == "train":
+            from benchmarks.noise2void.n2v_model import make_n2v_batch, n2v_loss
+
+            # Blind-spot masking is part of every N2V training step (as in the original).
+            corrupted, target, mask = make_n2v_batch(s["x"])
+            self._fwd_bwd(lambda: n2v_loss(self.model(corrupted), target, mask))
+        else:
+            with torch.no_grad():
+                self.model(s["x"])
+
+
+class PlantSeg(Workload):
+    name = "plantseg"
+    unit = "vol"
+    shape = (64, 256, 256)
+    modes = ("train", "infer")
+    default_batch_sizes = (1, 2, 4, 8, 16, 32)
+    default_n_iters = 5
+    scale_batch_size = 8
+
+    def setup(self, device, mode, ddp=False):
+        from benchmarks.plantseg.unet3d import PlantSegUNet3D
+
+        self.device, self.mode = device, mode
+        self.model = PlantSegUNet3D(features=(32, 64, 128, 256)).to(device)
+        self.model.train() if mode == "train" else self.model.eval()
+        self._wrap_ddp(ddp and mode == "train")
+        self.optimizer = optim.Adam(self.model.parameters(), lr=1e-4)
+        self.criterion = torch.nn.CrossEntropyLoss()
+
+    def prepare(self, bs, seed=0):
+        rng = np.random.default_rng(seed)
+        v = rng.poisson(10.0, (bs, 1, *self.shape)).astype(np.float32) / 255.0
+        s = {"x": torch.from_numpy(v).to(self.device)}
+        if self.mode == "train":
+            s["t"] = torch.zeros(bs, *self.shape, dtype=torch.long, device=self.device)
+        return s
+
+    def step(self, s):
+        if self.mode == "train":
+            self._fwd_bwd(lambda: self.criterion(self.model(s["x"]), s["t"]))
+        else:
+            with torch.no_grad():
+                self.model(s["x"])
+
+
+WORKLOADS: Dict[str, Type[Workload]] = {
+    w.name: w for w in (Cellpose, StarDist, Noise2Void, PlantSeg)
+}
+
+
+def get(name: str) -> Workload:
+    try:
+        return WORKLOADS[name]()
+    except KeyError:
+        raise SystemExit(f"unknown model '{name}'; choose from {sorted(WORKLOADS)}")

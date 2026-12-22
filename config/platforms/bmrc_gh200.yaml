@@ -1,0 +1,25 @@
+name: bmrc_gh200
+label: "GH200 144GB HBM3e (BMRC)"
+enabled: true
+tier: datacenter
+arch: aarch64
+vendor: nvidia
+backend: cuda
+memory_model: coherent
+transport: slurm
+hpcx_profile: bmrc
+gpus_per_node: 2
+remote_root: /gpfs3/well/kir-fritzsche/projects/bia_benchmarking
+cache_root: /well/kir/scratch/kir-fritzsche/bia_benchmark_cache
+env:
+  pixi_env: cuda
+  install: pack             # no aarch64 login node; compute nodes are offline
+  modules: []
+slurm:
+  partition: gpu_kir,gpu_gh200_bmrc   # renamed since legacy run (was gpu_gh200_144gb); first to start wins
+  account: gpu_kir.prj
+  gpu_flag: "--gres=gpu:{n}"
+  cpus_per_gpu: 16
+  mem_per_gpu: 64G
+energy: true
+hardware_notes: "Confirm: HBM3e 144 GB, LPDDR5X size, power limit, clocks (vs Isambard-AI)."

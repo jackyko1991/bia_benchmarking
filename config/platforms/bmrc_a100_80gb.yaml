@@ -1,0 +1,23 @@
+name: bmrc_a100_80gb
+label: "A100 80GB PCIe (BMRC)"
+enabled: true
+tier: datacenter
+arch: x86_64
+vendor: nvidia
+backend: cuda
+memory_model: discrete
+transport: slurm
+hpcx_profile: bmrc
+gpus_per_node: 4
+remote_root: /gpfs3/well/kir-fritzsche/projects/bia_benchmarking
+cache_root: /well/kir/scratch/kir-fritzsche/bia_benchmark_cache
+env:
+  pixi_env: cuda
+  install: pixi             # x86 login node, shared FS
+slurm:
+  partition: gpu_a100_80gb
+  account: gpu_kir.prj
+  gpu_flag: "--gres=gpu:{n}"
+  cpus_per_gpu: 8
+  mem_per_gpu: 32G
+energy: true

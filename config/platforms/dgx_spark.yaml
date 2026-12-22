@@ -1,0 +1,17 @@
+name: dgx_spark
+label: "DGX Spark (GB10, unified)"
+enabled: false              # reserved
+tier: desktop_unified
+arch: aarch64
+vendor: nvidia
+backend: cuda
+memory_model: unified
+transport: ssh
+hpcx_profile: dgx_spark
+gpus_per_node: 1
+remote_root: ~/bia_benchmarking
+cache_root: ~/.cache/bia_benchmark
+env:
+  pixi_env: cuda13          # GB10 = sm_121, needs CUDA 13 wheels
+  install: pixi
+energy: true

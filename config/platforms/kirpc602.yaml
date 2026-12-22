@@ -1,0 +1,18 @@
+name: kirpc602
+label: "kirpc602 workstation"
+enabled: true
+tier: workstation
+arch: x86_64
+vendor: nvidia
+backend: cuda
+memory_model: discrete
+transport: ssh
+hpcx_profile: kirpc602
+gpus_per_node: 1            # TODO: set from `bench probe kirpc602` (nvidia-smi -L)
+remote_root: ~/bia_benchmarking
+cache_root: ~/.cache/bia_benchmark
+env:
+  pixi_env: cuda
+  install: pixi
+energy: true
+hardware_notes: "GPU model to be filled from sysinfo.json after the first probe."

@@ -1,0 +1,6 @@
+smoke	cellpose_infer	0	40
+smoke	stardist_infer	0	6
+smoke	noise2void_train	0	6
+smoke	noise2void_infer	0	4
+smoke	plantseg_train	0	42
+smoke	plantseg_infer	0	127

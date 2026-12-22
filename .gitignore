@@ -35,3 +35,7 @@ __pycache__/
 # Scratch / temp
 *.tmp
 .snakemake/
+
+# Multi-platform runner
+runs/
+slurm_logs/*/

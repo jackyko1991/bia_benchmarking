@@ -1,0 +1,30 @@
+name: zenith_mi355x
+label: "MI355X 288GB (Zenith, CSD3)"
+enabled: true
+tier: datacenter
+arch: x86_64
+vendor: amd
+backend: rocm
+memory_model: discrete
+transport: slurm
+hpcx_profile: zenith
+gpus_per_node: 8
+remote_root: "$HOME/rds/TBD/bia_benchmarking"  # TODO: RDS dir of airr-p149-zenith-storage (ls ~/rds after login)
+cache_root: "$HOME/rds/TBD/bia_benchmark_cache"
+env:
+  pixi_env: rocm
+  install: pixi
+  modules:
+    - module purge
+    - module load rhel9/default-amdgpu-zenith
+  vars:
+    NCCL_DEBUG: WARN
+slurm:
+  partition: mi355x
+  account: airr-p149-zenith-gpu   # Waldur resource "Zenith Slurm GPU Compute", 3000 GPU-h to 17 Mar 2027
+  gpu_flag: "--gres=gpu:{n}"
+  cpus_per_gpu: 16
+  mem_per_gpu: ""
+warmup: {min: 5, max: 30}   # MIOpen kernel search
+energy: true
+hardware_notes: "gfx950, 288 GB HBM3E per GPU; billed per allocated GPU-hour even when idle."

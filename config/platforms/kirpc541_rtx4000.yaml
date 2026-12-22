@@ -1,0 +1,17 @@
+name: kirpc541_rtx4000
+label: "Quadro RTX 4000 8GB (KIRPC541)"
+enabled: true
+tier: workstation
+arch: x86_64
+vendor: nvidia
+backend: cuda
+memory_model: discrete
+transport: local
+gpus_per_node: 1
+remote_root: .
+cache_root: ~/.cache/bia_benchmark
+env:
+  pixi_env: cuda
+  install: pixi
+energy: true
+hardware_notes: "Turing sm_75, 8 GB GDDR6; expect early OOM (Cellpose ViT-H, PlantSeg 3D)."

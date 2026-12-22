@@ -1,0 +1,6 @@
+single	cellpose_infer	124	1500
+single	stardist_infer	0	100
+single	noise2void_train	0	55
+single	noise2void_infer	0	31
+single	plantseg_train	0	43
+single	plantseg_infer	0	245

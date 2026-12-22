@@ -1,55 +1,88 @@
 [workspace]
 name = "bia-benchmark"
-version = "0.1.0"
-description = "Bioimage Analysis benchmark – GH200 vs A100 on BMRC"
+version = "0.2.0"
+description = "Bioimage Analysis throughput/scaling benchmark across PCs and HPCs (CUDA, ROCm, MPS)"
 channels = ["conda-forge"]
-platforms = ["linux-64", "linux-aarch64"]
+platforms = ["linux-64", "linux-aarch64", "osx-arm64"]
 
 # ------------------------------------------------------------------ #
-# Base dependencies – shared across all platforms                     #
+# Shared by every environment                                         #
 # ------------------------------------------------------------------ #
 [dependencies]
-python = ">=3.11,<3.12"
+python = "3.11.*"
 pip = "*"
-libstdcxx-ng = ">=12"
 pandas = ">=2.0"
-numpy = ">=1.24"
+numpy = ">=1.24,<2.3"
 matplotlib = ">=3.7"
 seaborn = ">=0.12"
 tqdm = ">=4.65"
 pyyaml = ">=6.0"
 scikit-image = ">=0.21"
-imageio = ">=2.31"
 tifffile = ">=2023.7"
-requests = ">=2.31"
-pooch = ">=1.7"
 
-# ------------------------------------------------------------------ #
-# Head-node (linux-64): Snakemake + PyTorch CUDA 12.6                #
-# ------------------------------------------------------------------ #
-[target.linux-64.pypi-dependencies]
-snakemake = ">=7.32,<8"
-torch = {version = ">=2.4.0", index = "https://download.pytorch.org/whl/cu126"}
-torchvision = {version = ">=0.19.0", index = "https://download.pytorch.org/whl/cu126"}
-torchaudio = {version = ">=2.4.0", index = "https://download.pytorch.org/whl/cu126"}
+[target.linux-64.dependencies]
+libstdcxx-ng = ">=12"     # RHEL8 head nodes ship an old libstdc++ (notes §2.7)
+[target.linux-aarch64.dependencies]
+libstdcxx-ng = ">=12"
 
-[target.linux-aarch64.pypi-dependencies]
-torch = {version = ">=2.4.0", index = "https://download.pytorch.org/whl/cu126"}
-torchvision = {version = ">=0.19.0", index = "https://download.pytorch.org/whl/cu126"}
-torchaudio = {version = ">=2.4.0", index = "https://download.pytorch.org/whl/cu126"}
-
-# ------------------------------------------------------------------ #
-# BIA model packages (pip; same for both platforms)                   #
-# ------------------------------------------------------------------ #
-[pypi-dependencies]
-cellpose = ">=3.0"
-stardist = ">=0.9"
-csbdeep = ">=0.7"
-
-[activation]
+[target.linux-64.activation]
+env = { LD_LIBRARY_PATH = "$CONDA_PREFIX/lib:$LD_LIBRARY_PATH" }
+[target.linux-aarch64.activation]
 env = { LD_LIBRARY_PATH = "$CONDA_PREFIX/lib:$LD_LIBRARY_PATH" }
 
+# ------------------------------------------------------------------ #
+# Benchmark stack. torch is pinned to ONE version on every backend so #
+# cross-platform differences are hardware, not framework.             #
+# ------------------------------------------------------------------ #
+[feature.bench.pypi-dependencies]
+cellpose = "==4.1.1"
+pytest = "*"
+
+# NVIDIA, CUDA 12.6 runtime (x86_64 + aarch64/GH200): BMRC, Isambard-AI, kirpc*
+[feature.cuda]
+platforms = ["linux-64", "linux-aarch64"]
+[feature.cuda.pypi-dependencies]
+torch = { version = "==2.14.1", index = "https://download.pytorch.org/whl/cu126" }
+torchvision = { version = "*", index = "https://download.pytorch.org/whl/cu126" }
+nvidia-ml-py = "*"
+
+# NVIDIA, CUDA 13 runtime: DGX Spark (GB10, sm_121) — reserved
+[feature.cuda13]
+platforms = ["linux-aarch64", "linux-64"]
+[feature.cuda13.pypi-dependencies]
+torch = { version = "==2.14.1", index = "https://download.pytorch.org/whl/cu130" }
+torchvision = { version = "*", index = "https://download.pytorch.org/whl/cu130" }
+nvidia-ml-py = "*"
+
+# AMD ROCm 7.2 runtime: Zenith MI355X (gfx950); later Strix Halo (gfx1151)
+[feature.rocm]
+platforms = ["linux-64"]
+[feature.rocm.pypi-dependencies]
+torch = { version = "==2.14.1", index = "https://download.pytorch.org/whl/rocm7.2" }
+torchvision = { version = "*", index = "https://download.pytorch.org/whl/rocm7.2" }
+triton-rocm = { version = "*", index = "https://download.pytorch.org/whl/rocm7.2" }
+
+# Apple Silicon (MPS): Mac Studio, MacBook Pro — reserved
+[feature.mps]
+platforms = ["osx-arm64"]
+system-requirements = { macos = "14.0" }
+[feature.mps.pypi-dependencies]
+torch = "==2.14.1"
+torchvision = "*"
+
+# Snakemake for the plot rule (analysis only, any platform)
+[feature.analysis.pypi-dependencies]
+snakemake = ">=7.32,<8"
+pulp = "<2.8"          # snakemake 7 breaks with pulp>=2.8 (list_solvers)
+
+[environments]
+default  = { features = ["analysis"], solve-group = "analysis" }
+cuda     = { features = ["bench", "cuda"], solve-group = "cuda" }
+cuda13   = { features = ["bench", "cuda13"], solve-group = "cuda13" }
+rocm     = { features = ["bench", "rocm"], solve-group = "rocm" }
+mps      = { features = ["bench", "mps"], solve-group = "mps" }
+
 [tasks]
-download   = "python data/download_datasets.py"
-plot       = "python analysis/plot_results.py"
-test-run   = "python benchmarks/cellpose/batch_scale.py --batch-sizes 1,2 --n-iters 2 --warmup-iters 1 --mode infer --hardware test --output-csv /tmp/test_cellpose.csv"
+bench     = { cmd = "python -m bench", description = "multi-platform runner (see bench --help)" }
+plot      = "python analysis/plot_results.py"
+test      = { cmd = "python -m pytest -q tests", description = "unit tests (run in a bench env: pixi run -e cuda test)" }

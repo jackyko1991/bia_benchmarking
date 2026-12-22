@@ -1,0 +1,88 @@
+# Cost model for "cost per image" and placement planning.
+#
+# owned:     amortised TCO. £/GPU-hour = (capex / (lifetime_years * 8760 * utilisation)
+#            + annual_opex / (8760 * utilisation)) / gpus, plus electricity for the energy
+#            actually measured (energy_j) at electricity_gbp_per_kwh.
+# allocated: national/shared allocations. £/GPU-hour = the value of one allocated GPU-hour
+#            (allocation value / GPU-hours granted, or the facility's published rate).
+#            Electricity is already inside that rate.
+# queue:     expected wait before a job starts; measured waits from results/*/queue.tsv
+#            override these defaults in the report when available.
+#
+# All money in GBP. Values marked TODO are placeholders: fill them in before quoting costs.
+
+currency: GBP
+electricity_gbp_per_kwh: 0.25        # TODO: Oxford/NDM tariff
+reference_workload:                  # used for the "time to solution" / placement table
+  images_2d: 10000                   # cellpose / stardist / noise2void
+  volumes_3d: 1000                   # plantseg
+
+platforms:
+  kirpc541_rtx4000:
+    model: owned
+    capex_gbp: 1500                  # TODO: purchase price of GPU (or whole workstation share)
+    gpus: 1
+    lifetime_years: 5
+    utilisation: 0.30
+    annual_opex_gbp: 0
+    queue_wait_s: 0
+  kirpc602:
+    model: owned
+    capex_gbp: 0                     # TODO
+    gpus: 1
+    lifetime_years: 5
+    utilisation: 0.30
+    annual_opex_gbp: 0
+    queue_wait_s: 0
+  bmrc_gh200:
+    model: allocated
+    gbp_per_gpu_hour: 0              # TODO: BMRC GPU charging rate (or 0 if free at point of use)
+    queue_wait_s: 1800               # default until measured
+  bmrc_a100_80gb:
+    model: allocated
+    gbp_per_gpu_hour: 0              # TODO
+    queue_wait_s: 1800
+  bmrc_a100_40gb:
+    model: allocated
+    gbp_per_gpu_hour: 0              # TODO
+    queue_wait_s: 1800
+  isambard_gh200:
+    model: allocated
+    gbp_per_gpu_hour: 0              # TODO: AIRR allocation value per GPU-hour
+    queue_wait_s: 600
+  zenith_mi355x:
+    model: allocated
+    gbp_per_gpu_hour: 0              # TODO: AIRR value per GPU-hour (3000 GPU-h granted)
+    queue_wait_s: 600
+  mac_studio:
+    model: owned
+    capex_gbp: 0                     # TODO
+    gpus: 1
+    lifetime_years: 5
+    utilisation: 0.30
+    annual_opex_gbp: 0
+    queue_wait_s: 0
+  macbook_pro:
+    model: owned
+    capex_gbp: 0                     # TODO
+    gpus: 1
+    lifetime_years: 4
+    utilisation: 0.20
+    annual_opex_gbp: 0
+    queue_wait_s: 0
+  dgx_spark:
+    model: owned
+    capex_gbp: 0                     # TODO
+    gpus: 1
+    lifetime_years: 5
+    utilisation: 0.40
+    annual_opex_gbp: 0
+    queue_wait_s: 0
+  amd_halo:
+    model: owned
+    capex_gbp: 0                     # TODO
+    gpus: 1
+    lifetime_years: 5
+    utilisation: 0.40
+    annual_opex_gbp: 0
+    queue_wait_s: 0

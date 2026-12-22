@@ -1,79 +1,54 @@
 # ─────────────────────────────────────────────────────────────────────────────
-# Benchmark configuration
+# Workload definition — identical on every platform.
+# Hardware, scheduler and environment live in config/platforms/<name>.yaml.
 # ─────────────────────────────────────────────────────────────────────────────
 
-data_dir: /well/kir/scratch/kir-fritzsche/bia_benchmark_data
 results_dir: results
 figures_dir: figures
-logs_dir: slurm_logs
 
-# Models to benchmark
-models:
-  - cellpose
-  - stardist
-  - noise2void
-  - plantseg
+models: [cellpose, stardist, noise2void, plantseg]
 
-# Modes: infer (all models), train (noise2void + plantseg)
+# Modes per model (train only where the original study trained)
 modes:
   cellpose:   [infer]
   stardist:   [infer]
   noise2void: [train, infer]
   plantseg:   [train, infer]
 
-# Hardware targets
-hardware:
-  - gh200
-  - a100_40gb
-  - a100_80gb
-
-# ─────────────────────────────────────────────────────────────────────────────
-# Batch size scaling: powers of 2 up to the point where OOM is expected
-# ─────────────────────────────────────────────────────────────────────────────
+# Batch-size sweep (single device). Stops at the first non-ok point (OOM etc.).
 batch_sizes:
-  default:  [1, 2, 4, 8, 16, 32, 64, 128, 256]
-  plantseg: [1, 2, 4, 8, 16, 32]          # 3D volumes, larger memory footprint
+  default:    [1, 2, 4, 8, 16, 32, 64, 128, 256]
+  plantseg:   [1, 2, 4, 8, 16, 32]
 
-# GPU count scaling
-gpu_counts: [1, 2]   # GH200 has 2 GPUs per node; A100 partition up to 4
-
-# Benchmark iterations (after warmup)
 n_iters:
   default: 10
-  plantseg: 5      # 3D convs are slow
+  plantseg: 5
 
-warmup_iters: 3
+# Warmup: at least `min`, then until two consecutive iterations agree within 5%, at most `max`.
+# Platforms may raise these (ROCm/MIOpen and MPS kernel search is slower).
+warmup:
+  min: 3
+  max: 20
 
-# 2D image size for cellpose / stardist / noise2void synthetic data
-img_size_2d: [512, 512]
+# Per-point watchdog (seconds) and per-model budget (seconds, wraps the whole sweep).
+point_timeout_s: 600
+model_budget_s: 1500
 
-# 3D volume size for plantseg synthetic data (D x H x W)
-vol_size_3d: [64, 256, 256]
+# Smoke suite: tiny, used before the first full run on any platform.
+smoke:
+  batch_sizes: [1, 2]
+  n_iters: 2
+  warmup: {min: 1, max: 2}
 
-# ─────────────────────────────────────────────────────────────────────────────
-# SLURM resources per hardware target
-# ─────────────────────────────────────────────────────────────────────────────
-slurm:
-  gh200:
-    partition: gpu_gh200_144gb
-    account:   gpu_kir.prj
-    cpus:      16
-    mem_mb:    64000
-    time:      "02:00:00"
-    gres:      "gpu:1"
-
-  a100_40gb:
-    partition: gpu_a100_40gb
-    account:   gpu_kir.prj
-    cpus:      8
-    mem_mb:    32000
-    time:      "02:00:00"
-    gres:      "gpu:1"
-
-  a100_80gb:
-    partition: gpu_a100_80gb
-    account:   gpu_kir.prj
-    cpus:      8
-    mem_mb:    32000
-    time:      "02:00:00"
-    gres:      "gpu:1"
+# GPU-count scaling (within one node). Global batch per model; split evenly over ranks.
+scale:
+  gpu_counts: [1, 2, 4, 8]          # clipped to each platform's gpus_per_node
+  batch_size:
+    cellpose:   64
+    stardist:   64
+    noise2void: 256
+    plantseg:   8
+  n_iters:
+    default: 20
+    plantseg: 10
+  warmup_iters: 5                  # fixed: all ranks must run the same number of steps

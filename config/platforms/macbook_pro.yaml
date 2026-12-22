@@ -1,0 +1,18 @@
+name: macbook_pro
+label: "MacBook Pro (Apple Silicon, MPS)"
+enabled: false              # reserved
+tier: desktop_unified
+arch: arm64
+vendor: apple
+backend: mps
+memory_model: unified
+transport: ssh
+hpcx_profile: macbook_pro
+gpus_per_node: 1
+remote_root: ~/bia_benchmarking
+cache_root: ~/.cache/bia_benchmark
+env:
+  pixi_env: mps
+  install: pixi
+warmup: {min: 5, max: 30}
+energy: false               # no NVML/amdsmi; powermetrics needs root

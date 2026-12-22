@@ -1,4 +1,7 @@
-# GH200 vs A100 BIA Benchmark — Technical Notes
+# BIA Benchmark — Technical Notes
+
+Sections 1–3 describe the original GH200 vs A100 study on BMRC (torch 2.6). Section 4 covers
+the multi-platform runner.
 
 ## 1. Benchmark Methodology
 
@@ -34,7 +37,11 @@ Synthetic datasets generated on the head node (compute nodes have no internet ac
 
 Model weights: Cellpose `cpsam` (1.2 GB) pre-cached at `~/.cellpose/models/cpsam`; StarDist, N2V, PlantSeg use randomly-initialised weights (throughput benchmark, not accuracy).
 
-### Timing
+### Timing (legacy runs)
+
+*The current timing method (adaptive warmup, per-iteration device events, `mem_metric`, energy)
+is described in the README. Legacy `gpu_scale` numbers also timed host-side NumPy batch generation
+(StarDist 1-GPU: 307 img/s `gpu_scale` vs ~3000 img/s `batch_scale` on GH200) and are not comparable.*
 
 `BenchmarkTimer` (see `benchmarks/common/gpu_utils.py`):
 1. `torch.cuda.synchronize()` before start
@@ -50,19 +57,24 @@ Results written to CSV at `results/{hardware}/{model}/{batch,gpu}_scale_{mode}.c
 
 ### 2.1 Python environment manager binary incompatibility
 
-**Problem:** pixi, conda, and mambaforge are x86 ELF binaries. Running them on the GH200 (aarch64) gives `Exec format error`.
+**Problem:** BMRC shares `$HOME` between x86 login nodes and aarch64 GH200 compute nodes. A pixi
+(or conda/mambaforge) binary installed from an x86 login node is an x86 ELF, so on GH200 it fails
+with `Exec format error`; an x86 conda `python` on `PATH` also shadows the env's interpreter.
 
-**Fix:** Use the aarch64 `uv` binary at `/apps/kir/eb/hpc-utils/aarch64/uv` and load the system Python via:
-```bash
-module use /apps/eb/el9/2025a/aarch64/modules/all
-module load Python/3.13.1-GCCcore-14.2.0
-uv venv $VENV --python "$(which python3)"
-```
+**Fix (current):**
+- [`envs/pixi.sh`](../envs/pixi.sh) is used instead of `pixi` everywhere. It keeps one pixi binary
+  per OS/arch in `~/.pixi/bin-<os>-<arch>/pixi` (downloaded from the official release on first use
+  on a node with internet), strips mambaforge/miniforge/miniconda/anaconda and `~/.pixi/bin` from
+  `PATH`, and with `BENCH_CACHE_ROOT` set puts all caches and `TMPDIR` on scratch.
+- BMRC GH200 (`env.install: pack` in `config/platforms/bmrc_gh200.yaml`): there is no aarch64
+  login node and the compute nodes are offline, so `bench setup bmrc_gh200` runs
+  `pixi-pack -e cuda -p linux-aarch64 --create-executable` on the x86 login node. The job script
+  unpacks the self-extracting pack once into `$BENCH_CACHE_ROOT/envs/cuda-aarch64/` and sources its
+  `activate.sh`. The result is the same locked `cuda` environment (torch 2.14.1, cellpose 4.1.1) as on every other platform.
 
-Also strip x86 mambaforge/miniconda from `PATH` before any `uv` or `python` call, or it picks up the x86 interpreter:
-```bash
-export PATH=$(echo "$PATH" | tr ':' '\n' | grep -v mambaforge | grep -v miniconda | tr '\n' ':' | sed 's/:$//')
-```
+**Previous workaround (superseded):** a separate `uv venv` on the system Python 3.13 module with the
+aarch64 `uv` binary, wheels pre-downloaded per §2.2. It gave GH200 a different Python and package set
+from the A100 runs and is no longer used.
 
 ### 2.2 Wheel platform tags — must match cp313 + aarch64
 
@@ -121,7 +133,10 @@ The pixi/conda environment ships newer glibc-dependent libraries, but the system
 env = { LD_LIBRARY_PATH = "$CONDA_PREFIX/lib:$LD_LIBRARY_PATH" }
 ```
 
-### 2.8 GPU scale scripts missing `--n-gpus` argument
+### 2.8 GPU scale scripts missing `--n-gpus` argument (legacy)
+
+*Historical: the per-model `gpu_scale.py` / `batch_scale.py` scripts and `slurm/` submit scripts were
+replaced by `benchmarks/sweep.py` + `benchmarks/workloads.py` and the `bench` runner.*
 
 The SLURM submission scripts pass `--n-gpus N` to all `gpu_scale.py` scripts, but only `cellpose/gpu_scale.py` originally declared this argument. The others infer world size from `WORLD_SIZE` env var but rejected the unknown flag.
 
@@ -129,7 +144,7 @@ The SLURM submission scripts pass `--n-gpus N` to all `gpu_scale.py` scripts, bu
 
 ---
 
-## 3. Key Results Summary (GH200 vs A100 80GB, 1 GPU)
+## 3. Key Results Summary (GH200 vs A100 80GB, 1 GPU) — legacy (torch 2.6, BMRC)
 
 | Model | Task | GH200 | A100 80GB | Speedup |
 |---|---|---|---|---|
@@ -141,3 +156,48 @@ The SLURM submission scripts pass `--n-gpus N` to all `gpu_scale.py` scripts, bu
 GH200 2-GPU scaling is near-linear for all models (1.7–2.0× over 1-GPU baseline).
 
 The GH200's 144 GB HBM3e also removes the memory cliff that limits A100 80GB for large 3D models (PlantSeg at batch=8 consumes 68 GB on A100 — leaving almost no headroom).
+
+---
+
+## 4. Multi-platform notes
+
+### 4.1 ROCm (Zenith MI355X gfx950; later Strix Halo gfx1151)
+
+- **API:** ROCm builds of PyTorch expose the GPU through the `torch.cuda` API (`device("cuda:N")`,
+  `torch.cuda.synchronize`, events, `max_memory_allocated`). `benchmarks/common/device.py` reports
+  backend `rocm` when `torch.version.hip` is set; preflight fails if a ROCm platform comes up as `cuda` or `cpu`.
+- **Distributed:** RCCL is used through the `nccl` process-group backend name; `NCCL_*` env vars
+  (e.g. `NCCL_DEBUG=WARN` in `zenith_mi355x.yaml`) apply to RCCL. Scale jobs run a `--dist` preflight
+  (all_reduce across all ranks) before any timed step. Cluster-specific RCCL/HSA variables go in `env.vars`.
+- **MIOpen:** kernel search (`cudnn.benchmark` maps to MIOpen find mode) is slow on first use of a
+  shape, so Zenith uses warmup min/max 5/30. `MIOPEN_USER_DB_PATH` and `MIOPEN_CUSTOM_CACHE_DIR` point to
+  `$BENCH_CACHE_ROOT/miopen` so the perf db survives between jobs and never lands in `$HOME`.
+- **OOM text:** ROCm raises `torch.OutOfMemoryError` with a "HIP out of memory" message; the classifier
+  checks the exception type first and also matches `HIP out of memory` / `hipErrorOutOfMemory`.
+  "no kernel image", "invalid device function" and `hipErrorNoBinaryForGpu` mean the wheel has no code
+  for this GPU arch and are reported as `unsupported_op`.
+- **Strix Halo:** check that `gfx1151` is in `torch.cuda.get_arch_list()` of the ROCm 7.2 wheel;
+  otherwise `HSA_OVERRIDE_GFX_VERSION` is needed (record it in `env.vars` so it appears in `env.json`).
+- **Energy:** `amdsmi_get_energy_count` (accumulator × resolution); fallback is polled socket power.
+
+### 4.2 Apple MPS (Mac Studio, MacBook Pro — reserved)
+
+- Memory is reported as `driver_alloc`: the peak of `torch.mps.driver_allocated_memory()` polled every
+  20 ms. It includes everything Metal allocated for the process and is not comparable with CUDA's
+  `allocator_peak`. Total memory is `torch.mps.recommended_max_memory()`.
+- No energy counter is read (`energy_method=none`); use `powermetrics` separately if needed.
+- Unsupported MPS operators raise `NotImplementedError` ("not currently implemented for the MPS device")
+  and are recorded as `unsupported_op`; `PYTORCH_ENABLE_MPS_FALLBACK` is not set, so there is no silent CPU fallback.
+- **TODO:** the `mps` pixi env resolves `opencv` (a Cellpose dependency) as an sdist on osx-arm64;
+  it must be pinned to a wheel (or `opencv-python-headless`) before the first Mac run.
+
+### 4.3 Unified and coherent memory
+
+- **GH200 (`coherent`):** the GPU can address host LPDDR5X over NVLink-C2C. `allocator_peak` counts only
+  device allocations made through PyTorch; it does not show oversubscription into host memory. BMRC GH200
+  (144 GB HBM3e) and Isambard-AI GH200 (HBM3 variant) differ in memory size and power limits — check
+  `sysinfo.json` before comparing them.
+- **DGX Spark, Strix Halo, Mac (`unified`):** one memory pool is shared by CPU and GPU, so "GPU memory"
+  totals are the OS/driver budget, not dedicated VRAM, and OOM points depend on what else runs on the machine.
+  Report which `mem_metric` was used whenever showing memory or throughput-per-GB, and do not mix
+  `allocator_peak` and `driver_alloc` on one axis without labelling it.

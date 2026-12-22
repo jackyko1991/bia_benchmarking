@@ -1,0 +1,25 @@
+name: isambard_gh200
+label: "GH200 (Isambard-AI)"
+enabled: true
+tier: datacenter
+arch: aarch64
+vendor: nvidia
+backend: cuda
+memory_model: coherent
+transport: slurm
+hpcx_profile: isambard-ai
+gpus_per_node: 4
+remote_root: "$HOME/bia_benchmarking"          # home quota 101 GB; caches go to $SCRATCHDIR
+cache_root: "${SCRATCHDIR:-$HOME/.cache}/bia_benchmark_cache"
+env:
+  pixi_env: cuda
+  install: pixi             # aarch64 login nodes with internet
+  modules: []
+slurm:
+  partition: workq
+  account: ""
+  gpu_flag: "--gpus={n}"
+  cpus_per_gpu: 72
+  mem_per_gpu: ""           # Isambard allocates memory with the GPU
+energy: true
+hardware_notes: "Isambard-AI GH200 variant (expected 96 GB HBM3, 4 per node); confirm vs BMRC 144 GB HBM3e."
