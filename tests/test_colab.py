@@ -162,3 +162,13 @@ def test_usage_never_waits_for_a_sign_in(monkeypatch):
     monkeypatch.setattr(C, "_colab", lambda *a, **k: prompt)
     with pytest.raises(C.ColabError, match="bench setup colab_"):
         C.usage()
+
+
+def test_background_launch_returns_at_once(fake_colab):
+    # T4 run 2026-12-22: `a && b && nohup x > log &` backgrounded the whole list, whose subshell
+    # held the exec's output pipe until the jobs ended. The launch form must return at once.
+    import time as _t
+    s = C.Session(get_platform("colab_t4"), "bia-bg")
+    t0 = _t.time()
+    s.sh("true && { setsid nohup sleep 20 > /dev/null 2>&1 < /dev/null & }", quiet=True)
+    assert _t.time() - t0 < 10

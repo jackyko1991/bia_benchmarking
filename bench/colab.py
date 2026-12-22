@@ -181,6 +181,8 @@ def signin() -> int:
 def run(p: Platform, run_id: str, scripts, remote_root: str, cache_root: str,
         budget_s: int, keep: bool = False) -> Path:
     """Whole Colab run: session up, push, install, run all job scripts, fetch, session down."""
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(line_buffering=True)   # progress lines reach a log file at once
     rel = lambda path: str(path.relative_to(ROOT))  # noqa: E731
     name = f"bia-{p.name.replace('_', '-')}-{run_id.split('_')[0]}"
     out_rel = f"results/{p.name}/{run_id}"
@@ -215,8 +217,12 @@ def run(p: Platform, run_id: str, scripts, remote_root: str, cache_root: str,
              f"envs/pixi.sh run --frozen -e {env} python -m benchmarks.prefetch", timeout=1800)
 
         # 3. run in the background; poll so no single exec has to outlive the whole sweep
+        # The braces make `&` apply to nohup alone: backgrounding the whole `cd && mkdir && nohup`
+        # list left a subshell holding the exec's output pipe, so this exec only returned when
+        # every job had finished (T4 run 2026-12-22) and the deadline below was never checked.
         s.sh(f"cd {shlex.quote(remote_root)} && mkdir -p {shlex.quote(out_rel)} && "
-             f"nohup bash {shlex.quote(runner_rel)} > {shlex.quote(out_rel)}/run_all.log 2>&1 &", quiet=True)
+             f"{{ setsid nohup bash {shlex.quote(runner_rel)} > {shlex.quote(out_rel)}/run_all.log 2>&1 < /dev/null & }}",
+             quiet=True, timeout=300)
         deadline, last = time.time() + budget_s, ""
         print(f"[colab] running {len(scripts)} job(s); hard limit {budget_s / 60:.0f} min")
         while True:
