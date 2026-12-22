@@ -116,7 +116,7 @@ def test_sh_reports_remote_failure(fake_colab):
 
 def test_missing_cli_has_install_hint(monkeypatch):
     monkeypatch.setattr(C.shutil, "which", lambda _: None)
-    with pytest.raises(C.ColabError, match="pip install google-colab-cli"):
+    with pytest.raises(C.ColabError, match="uv tool install --with keyrings.alt"):
         C.usage()
 
 
@@ -140,3 +140,22 @@ def test_run_refuses_without_yes(fake_colab):
     with pytest.raises(SystemExit, match="--yes"):
         main(["run", "colab_t4", "--suite", "smoke"])
     assert fake_colab.read_text() == ""          # nothing was started
+
+
+def test_cli_uses_file_token_store(monkeypatch):
+    seen = {}
+    monkeypatch.setattr(C, "_cli", lambda: "colab")
+    monkeypatch.delenv("PYTHON_KEYRING_BACKEND", raising=False)
+    monkeypatch.setattr(C.subprocess, "run", lambda *a, **k: seen.update(k["env"]))
+    C._colab("usage")
+    assert seen["PYTHON_KEYRING_BACKEND"] == C.KEYRING_BACKEND
+    monkeypatch.setenv("PYTHON_KEYRING_BACKEND", "custom.Backend")
+    C._colab("usage")
+    assert seen["PYTHON_KEYRING_BACKEND"] == "custom.Backend"
+
+
+def test_usage_never_waits_for_a_sign_in(monkeypatch):
+    prompt = subprocess.CompletedProcess([], 0, "visit URL\nEnter the authorization code: ", "")
+    monkeypatch.setattr(C, "_colab", lambda *a, **k: prompt)
+    with pytest.raises(C.ColabError, match="bench setup colab_"):
+        C.usage()

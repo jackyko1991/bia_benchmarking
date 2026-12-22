@@ -10,9 +10,10 @@ self-contained session:
 or Ctrl-C (unless --keep). The rendered job scripts are the same as for every other
 transport; only how they reach the VM differs.
 
-Requirements on this machine: `pip install google-colab-cli` (command `colab`) and one
-interactive sign-in (the CLI prints a URL, you paste back a code; the token is kept in the
-OS keyring). Nothing here ever prompts: without a valid token the first call fails.
+Requirements on this machine: `uv tool install --with keyrings.alt google-colab-cli` (command
+`colab`) and one interactive sign-in via `bench setup colab_<gpu>` (the CLI prints a URL, you
+paste back a code). bench stores the token in a user-only file (KEYRING_BACKEND), not the OS
+keyring, which is often locked in unattended shells. Nothing here ever prompts: without a valid token the first call fails.
 
 Remote commands go through `colab exec`, which runs Python in the VM's Jupyter kernel. A
 subprocess there writes to the kernel's own stdout, not to the cell, so each command is
@@ -22,6 +23,7 @@ code behind a marker, which is how success is read back.
 
 from __future__ import annotations
 
+import os
 import shlex
 import shutil
 import subprocess
@@ -40,6 +42,10 @@ CODE_EXCLUDES = (".git", ".pixi", "results", "figures", "slurm_logs", "runs", "_
                  ".snakemake", "data/raw", "data/processed", ".pytest_cache")
 POLL_S = 60
 INSTALL_MARGIN_S = 2700      # pixi install + weight download on a fresh VM
+# Where the CLI keeps its OAuth token. Its default (the OS keyring) fails unattended when the
+# keyring is locked, so bench points python-keyring at a user-only file instead (needs
+# `uv tool install --with keyrings.alt google-colab-cli`). An explicit PYTHON_KEYRING_BACKEND wins.
+KEYRING_BACKEND = "keyrings.alt.file.PlaintextKeyring"
 
 
 class ColabError(RuntimeError):
@@ -49,15 +55,17 @@ class ColabError(RuntimeError):
 def _cli() -> str:
     exe = shutil.which("colab")
     if not exe:
-        raise ColabError("Colab CLI not found. Install it with `pip install google-colab-cli` (or "
-                         "`uv tool install google-colab-cli`) and sign in once in a terminal: `colab usage`.")
+        raise ColabError("Colab CLI not found. Install it with `uv tool install --with keyrings.alt "
+                         "google-colab-cli` and sign in once in a terminal: `bench setup colab_t4`.")
     return exe
 
 
 def _colab(*args: str, input_: Optional[str] = None, capture: bool = True,
            timeout: Optional[int] = None) -> subprocess.CompletedProcess:
+    env = {**os.environ}
+    env.setdefault("PYTHON_KEYRING_BACKEND", KEYRING_BACKEND)
     return subprocess.run([_cli(), *args], input=input_, text=True, capture_output=capture,
-                          timeout=timeout)
+                          timeout=timeout, env=env)
 
 
 def driver(cmd: str) -> str:
@@ -154,11 +162,17 @@ class Session:
 
 
 def usage() -> str:
-    r = _colab("usage", timeout=120)
-    if r.returncode != 0:
-        raise ColabError("`colab usage` failed: sign in first in a terminal (`colab usage` prints a URL).\n"
+    r = _colab("usage", input_="", timeout=120)   # never waits for a sign-in code
+    if r.returncode != 0 or "authorization code" in (r.stdout + r.stderr):
+        raise ColabError("Colab is not signed in: run `pixi run bench setup colab_<gpu>` in a terminal first.\n"
                          + (r.stderr or r.stdout).strip())
     return r.stdout.strip()
+
+
+def signin() -> int:
+    """Interactive sign-in (prints a URL, reads the code from this terminal) and shows the balance."""
+    return _colab("usage", capture=False).returncode
+
 
 
 def run(p: Platform, run_id: str, scripts, remote_root: str, cache_root: str,

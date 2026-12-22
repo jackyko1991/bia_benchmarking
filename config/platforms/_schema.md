@@ -29,9 +29,11 @@ as inactive/reserved (`-` in `bench list`) while keeping its slot.
 
 ## Colab (`transport: colab`)
 
-Needs the official Colab CLI on this machine (`pip install google-colab-cli`, command `colab`)
-and one interactive sign-in (`colab usage` prints a URL; paste back the code; the token is kept
-in the OS keyring). `bench run colab_<gpu> --suite S --yes` then:
+Needs the official Colab CLI on this machine (`uv tool install --with keyrings.alt
+google-colab-cli`, command `colab`) and one interactive sign-in (`bench setup colab_t4` prints a
+URL; paste back the code). bench points the CLI's token store at a user-only file
+(`keyrings.alt` PlaintextKeyring) because a locked OS keyring breaks unattended runs; set
+`PYTHON_KEYRING_BACKEND` yourself to override. `bench run colab_<gpu> --suite S --yes` then:
 
 1. starts a session on that GPU (`colab new`), billed in compute units while it is up;
 2. uploads the code and this run's job scripts as one tarball;

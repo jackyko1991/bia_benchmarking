@@ -133,8 +133,10 @@ def cmd_setup(a):
         from bench import colab as C
 
         print("[setup] Colab VMs are created per run; `bench run` installs the env there each time.")
-        print("[setup] Colab CLI and sign-in check (`colab usage`):")
-        print(C.usage())
+        print("[setup] Colab sign-in (open the URL, paste back the code) and balance:")
+        if C.signin() != 0:
+            raise SystemExit("[setup] Colab sign-in failed")
+        print("[setup] signed in; the token stays stored for later runs (`colab logout` removes it).")
         return
     remote_root, cache_root = _roots(p)
     print(f"[setup] {p.name}: code → {remote_root}")
