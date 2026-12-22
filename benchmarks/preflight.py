@@ -121,12 +121,23 @@ def main(argv=None):
 
     for name in a.models.split(","):
         def fwd(n=name):
-            w = workloads.get(n)
-            w.setup(device, "infer")
-            s = w.prepare(1)
-            w.step(s)
-            dev.sync()
-            return f"{w.shape_str}"
+            # Too big for this device at batch 1 is a valid result (the sweep records it as oom),
+            # not a broken platform: report it and go on. Anything else still fails the job.
+            w = s = None
+            try:
+                w = workloads.get(n)
+                w.setup(device, "infer")
+                s = w.prepare(1)
+                w.step(s)
+                dev.sync()
+                return f"{w.shape_str}"
+            except Exception as e:  # noqa: BLE001
+                if dev.classify_exc(e) != "oom":
+                    raise
+                return "OOM at batch 1 (does not fit this device; recorded by the sweep)"
+            finally:
+                del w, s
+                dev.empty_cache()
 
         check(f"model {name}", fwd)
 

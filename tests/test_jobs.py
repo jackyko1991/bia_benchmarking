@@ -161,3 +161,12 @@ def test_unknown_suite():
 @pytest.mark.parametrize("s,mb", [("64G", 65536), ("512M", 512), ("1T", 1048576), ("", None), ("x", None)])
 def test_parse_mem(s, mb):
     assert J._parse_mem(s) == mb
+
+
+def test_single_job_preflight_checks_only_its_model():
+    # kirpc602 2026-12-22: microsam2_3d OOM in the shared preflight killed the instanseg job too
+    p, js = _jobs("kirpc602", "single")
+    for j in js:
+        assert f"benchmarks.preflight --expect-backend {p.backend} --models {j.models[0]} " in _render(p, j)
+    p, js = _jobs("kirpc602", "preflight")
+    assert "--models" not in _render(p, js[0])          # standalone preflight checks everything

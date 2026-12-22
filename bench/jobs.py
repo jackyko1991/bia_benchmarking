@@ -36,6 +36,7 @@ class Job:
     n_gpus: int
     steps: List[Step] = field(default_factory=list)
     preflight_dist: bool = False
+    models: List[str] = field(default_factory=list)   # preflight checks only these ([] = all)
 
     @property
     def budget_s(self) -> int:
@@ -143,7 +144,8 @@ def render(p: Platform, job: Job, run_id: str, remote_root: str, cache_root: str
         "",
         "# ── preflight (fail fast: nothing else runs if this fails) ──",
         f"timeout {PREFLIGHT_BUDGET_S} python -m benchmarks.preflight --expect-backend {p.backend}"
-        f" 2>&1 | tee \"$OUT/preflight_{job.tag}.log\"",
+        + (f" --models {','.join(job.models)}" if job.models else "")
+        + f" 2>&1 | tee \"$OUT/preflight_{job.tag}.log\"",
     ]
     if job.preflight_dist and job.n_gpus > 1:
         lines.append(f"timeout 300 python -m torch.distributed.run --standalone --nproc_per_node={job.n_gpus}"
@@ -207,12 +209,12 @@ def build_jobs(p: Platform, cfg: Dict, suite: str, models: List[str], run_id: st
         return [Job("preflight", 1)]
 
     if suite == "smoke":
-        return [Job("smoke", 1, [s for m in models for s in batch_steps(m, smoke=True)])]
+        return [Job("smoke", 1, [s for m in models for s in batch_steps(m, smoke=True)], models=list(models))]
 
     if suite == "single":
         if per_model_jobs:
-            return [Job(f"single_{m}", 1, batch_steps(m, smoke=False)) for m in models]
-        return [Job("single", 1, [s for m in models for s in batch_steps(m, smoke=False)])]
+            return [Job(f"single_{m}", 1, batch_steps(m, smoke=False), models=[m]) for m in models]
+        return [Job("single", 1, [s for m in models for s in batch_steps(m, smoke=False)], models=list(models))]
 
     if suite == "scale":
         sc = cfg["scale"]
@@ -230,7 +232,7 @@ def build_jobs(p: Platform, cfg: Dict, suite: str, models: List[str], run_id: st
                            f" --warmup-min {sc['warmup_iters']}"
                            f" --output-csv {out}/{m}/gpu_scale_{mode}.csv")
                     steps.append(Step(f"{m}_{mode}_n{n}", cmd, 900))
-            jobs.append(Job(f"scale_n{n}", n, steps, preflight_dist=True))
+            jobs.append(Job(f"scale_n{n}", n, steps, preflight_dist=True, models=list(models)))
         return jobs
 
     raise SystemExit(f"unknown suite {suite}")
