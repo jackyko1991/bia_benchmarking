@@ -112,6 +112,9 @@ def test_sh_reports_remote_failure(fake_colab):
     # pipefail: a failure before a pipe is not hidden by `| tail`
     with pytest.raises(C.ColabError):
         s.sh("false | tail -1", quiet=True)
+    # the CLI's default 30 s no-output limit would kill a silent pixi install
+    execs = [c for c in fake_colab.read_text().splitlines() if c.startswith("exec")]
+    assert execs and all(f"--timeout {C.EXEC_SILENCE_S}" in c for c in execs)
 
 
 def test_missing_cli_has_install_hint(monkeypatch):

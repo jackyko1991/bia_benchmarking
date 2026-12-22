@@ -41,6 +41,9 @@ RC_MARK = "__BENCH_RC__="
 CODE_EXCLUDES = (".git", ".pixi", "results", "figures", "slurm_logs", "runs", "__pycache__",
                  ".snakemake", "data/raw", "data/processed", ".pytest_cache")
 POLL_S = 60
+# `colab exec` fails after 30 s without kernel output by default; pixi install and the weight
+# download are silent for minutes. The wall-clock limit is the subprocess timeout instead.
+EXEC_SILENCE_S = 3600
 INSTALL_MARGIN_S = 2700      # pixi install + weight download on a fresh VM
 # Where the CLI keeps its OAuth token. Its default (the OS keyring) fails unattended when the
 # keyring is locked, so bench points python-keyring at a user-only file instead (needs
@@ -138,7 +141,7 @@ class Session:
 
     # commands ------------------------------------------------------------------
     def sh(self, cmd: str, check: bool = True, quiet: bool = False, timeout: Optional[int] = None) -> str:
-        r = _colab("exec", "-s", self.name, input_=driver("set -o pipefail; " + cmd), timeout=timeout)
+        r = _colab("exec", "-s", self.name, "--timeout", str(EXEC_SILENCE_S), input_=driver("set -o pipefail; " + cmd), timeout=timeout)
         out = (r.stdout or "") + (r.stderr or "")
         if r.returncode != 0 and RC_MARK not in out:
             raise ColabError(f"colab exec failed ({r.returncode}): {out[-2000:]}")
