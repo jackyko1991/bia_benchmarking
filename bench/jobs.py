@@ -120,7 +120,12 @@ def render(p: Platform, job: Job, run_id: str, remote_root: str, cache_root: str
         'export CELLPOSE_LOCAL_MODELS_PATH="$BENCH_CACHE_ROOT/cellpose"',
         'export MIOPEN_USER_DB_PATH="$BENCH_CACHE_ROOT/miopen" MIOPEN_CUSTOM_CACHE_DIR="$BENCH_CACHE_ROOT/miopen"',
         'export PYTHONUNBUFFERED=1',
+        # activation scripts (pixi shell-hook, pixi-pack activate.sh) are not nounset-safe:
+        # e.g. LD_LIBRARY_PATH="$CONDA_PREFIX/lib:$LD_LIBRARY_PATH" when it is unset on compute nodes
+        'export LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}"',
+        "set +u",
         _activation(p),
+        "set -u",
         f"OUT={out_dir}",
         'mkdir -p "$OUT" slurm_logs',
         'echo "[bench] $(date -Is) host=$(hostname) job=${SLURM_JOB_ID:-local} tag=' + job.tag + '"',
