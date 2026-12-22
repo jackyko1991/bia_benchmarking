@@ -89,7 +89,11 @@ def run_batch(args):
              f"{info['runtime_version']}, torch {info['torch_version']}]")
     w.setup(device, args.mode)
 
-    for bs in args.batch_sizes:
+    total_gb = info["gpu_mem_total_gb"]
+    queue = list(args.batch_sizes)
+    last_ok = None            # (bs, seconds for warmup+timed loop, peak_gb) of the last ok point
+    while queue:
+        bs = queue.pop(0)
         state = None
         try:
             with dev.deadline(args.point_timeout):
@@ -97,6 +101,8 @@ def run_batch(args):
                 n_warm = dev.adaptive_warmup(lambda: w.step(state), args.warmup_min, args.warmup_max)
                 t = dev.timed_loop(lambda: w.step(state), args.n_iters)
                 j_per_iter, e_method, _ = measure_energy_per_iter(lambda: w.step(state), args.energy)
+            point_s = t.total_s * (1 + n_warm / max(args.n_iters, 1))
+            last_ok = (bs, point_s, t.peak_mem_gb)
             thr = bs * args.n_iters / t.total_s
             log.info(f"  batch_size={bs}: {thr:.2f} {w.unit}/s  mem={t.peak_mem_gb:.2f} GB "
                      f"({t.mem_metric})  cv={t.cv:.3f}  warmup={n_warm}")
@@ -117,6 +123,20 @@ def run_batch(args):
         finally:
             state = None
             _free()
+        # Push past the configured list until the device memory is the limit.
+        if not queue and args.extend_until_oom and last_ok and last_ok[0] == bs:
+            nxt = bs * 2
+            proj_s = last_ok[1] * 2
+            if nxt > args.max_batch:
+                log.info(f"  reached --max-batch {args.max_batch}; stopping")
+            elif args.point_timeout and proj_s > args.point_timeout:
+                log.info(f"  next batch {nxt} would take ~{proj_s:.0f}s > point timeout "
+                         f"{args.point_timeout:.0f}s; stopping (time-bound, not memory-bound)")
+            elif total_gb and last_ok[2] > 0.97 * total_gb:
+                log.info(f"  peak memory {last_ok[2]:.1f} GB ≈ device {total_gb:.1f} GB; stopping")
+            else:
+                log.info(f"  extending sweep to batch_size={nxt} (until OOM)")
+                queue.append(nxt)
 
 
 def run_scale(args):
@@ -187,6 +207,9 @@ def main(argv=None):
     p.add_argument("--warmup-max", type=int, default=20)
     p.add_argument("--point-timeout", type=float, default=0, help="seconds per batch-size point (0=off)")
     p.add_argument("--energy", action="store_true", help="measure GPU energy (NVML/amdsmi)")
+    p.add_argument("--extend-until-oom", action="store_true",
+                   help="after the list, keep doubling the batch until OOM / memory full / time cap")
+    p.add_argument("--max-batch", type=int, default=1 << 16)
     p.add_argument("--output-csv", required=True)
     args = p.parse_args(argv)
 

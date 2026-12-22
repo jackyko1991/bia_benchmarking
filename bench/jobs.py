@@ -186,10 +186,14 @@ def build_jobs(p: Platform, cfg: Dict, suite: str, models: List[str], run_id: st
                 n_it = cfg["n_iters"].get(model, cfg["n_iters"]["default"])
                 wmin, wmax = warm["min"], warm["max"]
                 budget = cfg["model_budget_s"]
+            extend = ""
+            if not smoke and cfg.get("extend_until_oom"):
+                mb = cfg.get("max_batch", {})
+                extend = f" --extend-until-oom --max-batch {mb.get(model, mb.get('default', 65536))}"
             cmd = (f"python -m benchmarks.sweep --suite batch --model {model} --mode {mode}"
                    f" --batch-sizes {','.join(map(str, bs))} --n-iters {n_it}"
                    f" --warmup-min {wmin} --warmup-max {wmax}"
-                   f" --point-timeout {cfg['point_timeout_s']}{energy}"
+                   f" --point-timeout {cfg['point_timeout_s']}{energy}{extend}"
                    f" --output-csv {out}/{model}/batch_scale_{mode}.csv")
             steps.append(Step(f"{model}_{mode}", cmd, budget))
         return steps

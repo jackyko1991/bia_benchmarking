@@ -83,3 +83,38 @@ def test_scale_suite_single_process_cpu(tmp_path):
     assert r["status"] == "ok", r.get("error_msg")
     assert r["n_gpus"] == "1" and r["backend"] == "cpu"
     assert r["note"] == "per_rank_bs=2"
+
+
+def test_extend_until_oom_doubles_to_max_batch(tmp_path):
+    import csv
+
+    from benchmarks import sweep
+
+    out = tmp_path / "ext.csv"
+    sweep.main(["--suite", "batch", "--model", "noise2void", "--mode", "infer",
+                "--batch-sizes", "1", "--n-iters", "1", "--warmup-min", "1", "--warmup-max", "1",
+                "--extend-until-oom", "--max-batch", "8", "--output-csv", str(out)])
+    rows = list(csv.DictReader(open(out)))
+    assert [int(r["batch_size"]) for r in rows] == [1, 2, 4, 8]
+    assert all(r["status"] == "ok" for r in rows)
+
+
+def test_extend_stops_at_first_failure(tmp_path, monkeypatch):
+    import csv
+
+    from benchmarks import sweep, workloads
+
+    real = workloads.Noise2Void.step
+
+    def step(self, s):
+        if s["x"].shape[0] >= 4:
+            raise RuntimeError("CUDA out of memory. Tried to allocate 1 GiB")
+        return real(self, s)
+
+    monkeypatch.setattr(workloads.Noise2Void, "step", step)
+    out = tmp_path / "ext_oom.csv"
+    sweep.main(["--suite", "batch", "--model", "noise2void", "--mode", "infer",
+                "--batch-sizes", "1", "--n-iters", "1", "--warmup-min", "1", "--warmup-max", "1",
+                "--extend-until-oom", "--max-batch", "1024", "--output-csv", str(out)])
+    rows = [(int(r["batch_size"]), r["status"]) for r in csv.DictReader(open(out))]
+    assert rows == [(1, "ok"), (2, "ok"), (4, "oom")]
