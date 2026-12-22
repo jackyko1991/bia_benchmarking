@@ -12,10 +12,10 @@ ROOT = Path(__file__).resolve().parents[1]
 PLATFORM_DIR = ROOT / "config" / "platforms"
 WORKLOAD_CFG = ROOT / "config" / "benchmark_config.yaml"
 
-TIERS = ("workstation", "desktop_unified", "datacenter")
+TIERS = ("workstation", "desktop_unified", "datacenter", "cloud")
 BACKENDS = ("cuda", "rocm", "mps", "cpu")
 MEMORY_MODELS = ("discrete", "coherent", "unified")
-TRANSPORTS = ("local", "ssh", "slurm")
+TRANSPORTS = ("local", "ssh", "slurm", "colab")
 
 
 @dataclass
@@ -35,6 +35,7 @@ class Platform:
     env: Dict[str, Any]
     hpcx_profile: str = ""
     slurm: Dict[str, Any] = field(default_factory=dict)
+    colab: Dict[str, Any] = field(default_factory=dict)   # transport colab: gpu, high_mem
     warmup: Dict[str, int] = field(default_factory=dict)
     energy: bool = False
     hardware_notes: str = ""
@@ -61,6 +62,11 @@ class Platform:
                     errs.append(f"{self.name}: slurm.{k} missing")
             if "TBD" in str(self.slurm.get("account", "")):
                 errs.append(f"{self.name}: slurm.account is still a placeholder")
+        if self.transport == "colab":
+            from bench.colab import GPUS
+
+            if str(self.colab.get("gpu", "")).upper() not in GPUS:
+                errs.append(f"{self.name}: colab.gpu {self.colab.get('gpu')!r} not in {GPUS}")
         if "TBD" in self.remote_root or "TBD" in self.cache_root:
             errs.append(f"{self.name}: remote_root/cache_root still a placeholder")
         return errs
@@ -72,6 +78,7 @@ def load_platforms() -> Dict[str, Platform]:
         d = yaml.safe_load(p.read_text())
         d.setdefault("slurm", {})
         d.setdefault("warmup", {})
+        d.setdefault("colab", {})
         out[d["name"]] = Platform(**d)
     return out
 

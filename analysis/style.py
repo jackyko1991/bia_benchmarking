@@ -12,17 +12,19 @@ OKABE_ITO = ["#0072B2", "#E69F00", "#009E73", "#CC79A7", "#56B4E9",
              "#D55E00", "#F0E442", "#000000"]
 EXTRA = ["#7F7F7F", "#8C564B", "#17BECF", "#BCBD22"]
 
-TIER_ORDER = ["workstation", "desktop_unified", "datacenter", "unknown"]
+TIER_ORDER = ["workstation", "desktop_unified", "datacenter", "cloud", "unknown"]
 TIER_COLORS = {
     "workstation": "#E69F00",
     "desktop_unified": "#56B4E9",
     "datacenter": "#0072B2",
+    "cloud": "#CC79A7",
     "unknown": "#999999",
 }
 TIER_LABELS = {
     "workstation": "Workstation",
     "desktop_unified": "Desktop (unified)",
     "datacenter": "Datacenter",
+    "cloud": "Cloud (rented)",
     "unknown": "Unknown tier",
 }
 

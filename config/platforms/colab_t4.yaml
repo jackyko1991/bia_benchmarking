@@ -1,0 +1,20 @@
+name: colab_t4
+label: "Colab T4"
+enabled: true
+tier: cloud
+arch: x86_64
+vendor: nvidia
+backend: cuda
+memory_model: discrete
+transport: colab
+colab:
+  gpu: T4
+  high_mem: false
+gpus_per_node: 1
+remote_root: /content/bia_benchmarking
+cache_root: /content/bia_cache
+env:
+  pixi_env: cuda
+  install: pixi
+energy: true
+hardware_notes: "NVIDIA T4 16 GB (Turing, sm_75). Colab assigns the GPU: confirm model/memory/driver in sysinfo.json."

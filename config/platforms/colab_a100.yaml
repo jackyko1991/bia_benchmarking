@@ -1,0 +1,20 @@
+name: colab_a100
+label: "Colab A100"
+enabled: true
+tier: cloud
+arch: x86_64
+vendor: nvidia
+backend: cuda
+memory_model: discrete
+transport: colab
+colab:
+  gpu: A100
+  high_mem: false
+gpus_per_node: 1
+remote_root: /content/bia_benchmarking
+cache_root: /content/bia_cache
+env:
+  pixi_env: cuda
+  install: pixi
+energy: true
+hardware_notes: "NVIDIA A100 (40 GB or 80 GB variant; Colab does not say which): read memory.total in sysinfo.json."

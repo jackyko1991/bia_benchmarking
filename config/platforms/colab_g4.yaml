@@ -1,0 +1,20 @@
+name: colab_g4
+label: "Colab G4 (RTX PRO 6000)"
+enabled: true
+tier: cloud
+arch: x86_64
+vendor: nvidia
+backend: cuda
+memory_model: discrete
+transport: colab
+colab:
+  gpu: G4
+  high_mem: false
+gpus_per_node: 1
+remote_root: /content/bia_benchmarking
+cache_root: /content/bia_cache
+env:
+  pixi_env: cuda13
+  install: pixi
+energy: true
+hardware_notes: "NVIDIA RTX PRO 6000 Blackwell 96 GB (sm_120): needs the CUDA 13 build (cuda13 env). Confirm in sysinfo.json."

@@ -27,6 +27,8 @@ from bench.platforms import ROOT, Platform, get_platform, load_platforms, load_w
 
 
 def _roots(p: Platform):
+    if p.transport == "colab":          # the VM does not exist yet: paths are literal
+        return p.remote_root, p.cache_root
     return T.resolve(p.name, p.remote_root), T.resolve(p.name, p.cache_root)
 
 
@@ -78,6 +80,8 @@ def cmd_list(a):
 
 def cmd_probe(a):
     p = get_platform(a.platform)
+    if p.transport == "colab":
+        raise SystemExit("colab: no persistent machine to probe; `bench run` records sysinfo.json per run")
     script = (
         "echo arch=$(uname -m) host=$(hostname) user=$USER home=$HOME; "
         f"echo remote_root={p.remote_root}; echo cache_root={p.cache_root}; "
@@ -125,6 +129,13 @@ def _verify_pack(path: Path) -> None:
 def cmd_setup(a):
     p = get_platform(a.platform)
     _check_ready(p, for_submit=True)
+    if p.transport == "colab":
+        from bench import colab as C
+
+        print("[setup] Colab VMs are created per run; `bench run` installs the env there each time.")
+        print("[setup] Colab CLI and sign-in check (`colab usage`):")
+        print(C.usage())
+        return
     remote_root, cache_root = _roots(p)
     print(f"[setup] {p.name}: code → {remote_root}")
     T.push_code(p, remote_root)
@@ -196,8 +207,17 @@ def cmd_run(a):
         for _, path in scripts:
             print(f"(dry run) {path.relative_to(ROOT)}")
         return
-    if p.transport == "slurm" and not a.yes:
+    if p.transport in ("slurm", "colab") and not a.yes:
         raise SystemExit("refusing to submit without --yes (GPU time is billed). Check `bench cost` first.")
+    if p.transport == "colab":
+        from bench import colab as C
+
+        print("[colab] account usage before the run:\n" + C.usage())
+        budget = sum(j.budget_s for j in js) + C.INSTALL_MARGIN_S
+        dest = C.run(p, run_id, scripts, remote_root, _roots(p)[1], budget_s=budget, keep=a.keep)
+        _redact_dir(dest.parent)
+        print(f"[run] run_id={run_id}  results → results/{p.name}/{run_id}/")
+        return
 
     T.push_code(p, remote_root)
     rel = lambda path: str(path.relative_to(ROOT))  # noqa: E731
@@ -259,16 +279,22 @@ def _scrub_account_names(p, dest: Path) -> None:
     print(f"[fetch] replaced account names with placeholders in {n} file(s)")
 
 
-def cmd_fetch(a):
-    p = get_platform(a.platform)
-    remote_root, _ = _roots(p)
-    dest = T.fetch_results(p, remote_root)
-    # results are committed to a public repo: strip device serials/UUIDs from provenance files
+def _redact_dir(dest: Path) -> None:
+    """Results are committed to a public repo: strip device serials/UUIDs from provenance files."""
     import json
 
     from benchmarks.common.sysinfo import redact
     for f in list(dest.glob("*/sysinfo.json")) + list(dest.glob("*/env.json")):
         f.write_text(json.dumps(redact(json.loads(f.read_text())), indent=1, default=str))
+
+
+def cmd_fetch(a):
+    p = get_platform(a.platform)
+    if p.transport == "colab":
+        raise SystemExit("colab: `bench run` downloads the results before the session is stopped")
+    remote_root, _ = _roots(p)
+    dest = T.fetch_results(p, remote_root)
+    _redact_dir(dest)
     _scrub_account_names(p, dest)
     for d in sorted(dest.iterdir()):
         if d.is_dir():
@@ -295,7 +321,8 @@ def main(argv=None):
         s.add_argument("--one-job", action="store_true", help="single suite: one job for all models")
         s.add_argument("-v", "--verbose", action="store_true")
         if name == "run":
-            s.add_argument("--yes", action="store_true", help="confirm SLURM submission")
+            s.add_argument("--yes", action="store_true", help="confirm a billed submission (SLURM, Colab)")
+            s.add_argument("--keep", action="store_true", help="colab: leave the session running afterwards")
             s.add_argument("--dry-run", action="store_true")
         s.set_defaults(fn=fn)
     a = ap.parse_args(argv)
@@ -303,6 +330,10 @@ def main(argv=None):
         a.fn(a)
     except T.TransportError as e:
         raise SystemExit(f"bench: {e}")
+    except Exception as e:
+        if type(e).__name__ == "ColabError":
+            raise SystemExit(f"bench: {e}")
+        raise
 
 
 if __name__ == "__main__":

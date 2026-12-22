@@ -1,0 +1,20 @@
+name: colab_h100
+label: "Colab H100"
+enabled: true
+tier: cloud
+arch: x86_64
+vendor: nvidia
+backend: cuda
+memory_model: discrete
+transport: colab
+colab:
+  gpu: H100
+  high_mem: false
+gpus_per_node: 1
+remote_root: /content/bia_benchmarking
+cache_root: /content/bia_cache
+env:
+  pixi_env: cuda
+  install: pixi
+energy: true
+hardware_notes: "NVIDIA H100 80 GB (Hopper, sm_90). Confirm SXM vs PCIe and power limit in sysinfo.json."
