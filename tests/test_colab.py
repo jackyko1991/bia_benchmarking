@@ -189,3 +189,46 @@ def test_no_answer_from_colab_still_warns_about_leftover_machines(monkeypatch, c
     with pytest.raises(C.ColabError, match="colab new failed"):
         C.Session(load_platforms()["colab_tpu_v5e"], "x").__enter__()
     assert "one unnamed machine" in capsys.readouterr().err
+
+
+def _polled_run(monkeypatch, answers):
+    """C.run with a scripted machine: `answers` are the replies to the polls, an exception = dropout."""
+    p, rid = get_platform("colab_tpu_v5e"), "test_polled_run"
+    fetched, replies = [], iter(answers)
+
+    def sh(self, cmd, **kw):
+        if "ALL_DONE" not in cmd:
+            return ""
+        a = next(replies)
+        if isinstance(a, Exception):
+            raise a
+        return a
+
+    def download(self, remote, local):
+        fetched.append(remote)
+        with tarfile.open(local, "w:gz"):
+            pass
+
+    monkeypatch.setattr(C, "POLL_S", 0)
+    monkeypatch.setattr(C, "MAX_LOST_POLLS", 3)
+    monkeypatch.setattr(C, "_colab", lambda *a, **k: subprocess.CompletedProcess(a, 0, "", ""))
+    monkeypatch.setattr(C.Session, "sh", sh)
+    monkeypatch.setattr(C.Session, "download", download)
+    d = ROOT / "runs" / p.name / rid
+    d.mkdir(parents=True, exist_ok=True)
+    try:
+        C.run(p, rid, [], "/content/bia_benchmarking", "/content/cache", budget_s=60)
+    finally:
+        (d / "run_all.sh").unlink()
+        d.rmdir()
+    return fetched
+
+
+def test_dropped_polls_do_not_end_the_run_and_every_step_is_saved(monkeypatch):
+    lost = C.ColabError("Connection was lost.")
+    assert len(_polled_run(monkeypatch, [lost, "a\tstep1", lost, lost, "b\tstep2", "ALL_DONE"])) == 3
+
+
+def test_a_machine_that_stays_away_ends_the_run(monkeypatch):
+    with pytest.raises(C.ColabError, match="lost the machine"):
+        _polled_run(monkeypatch, ["a\tstep1"] + [C.ColabError("Connection was lost.")] * 3)

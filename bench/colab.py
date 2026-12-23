@@ -45,6 +45,7 @@ POLL_S = 60
 # `colab exec` fails after 30 s without kernel output by default; pixi install and the weight
 # download are silent for minutes. The wall-clock limit is the subprocess timeout instead.
 EXEC_SILENCE_S = 3600
+MAX_LOST_POLLS = 15          # give up after this many failed polls in a row (~15 min + timeouts)
 INSTALL_MARGIN_S = 2700      # pixi install + weight download on a fresh VM
 # Where the CLI keeps its OAuth token. Its default (the OS keyring) fails unattended when the
 # keyring is locked, so bench points python-keyring at a user-only file instead (needs
@@ -236,26 +237,47 @@ def run(p: Platform, run_id: str, scripts, remote_root: str, cache_root: str,
              quiet=True, timeout=300)
         deadline, last = time.time() + budget_s, ""
         print(f"[colab] running {len(scripts)} job(s); hard limit {budget_s / 60:.0f} min")
+
+        def fetch() -> None:
+            s.sh(f"cd {shlex.quote(remote_root)} && tar czf /content/bia_results.tgz {shlex.quote(out_rel)}"
+                 " || [ $? -eq 1 ]",       # 1: a log grew while it was read, the archive is fine
+                 quiet=True, timeout=600)
+            local_tgz = Path(tmp) / "results.tgz"
+            s.download("/content/bia_results.tgz", local_tgz)
+            with tarfile.open(local_tgz) as tar:
+                tar.extractall(ROOT, filter="data")
+
+        lost = 0
         while True:
             time.sleep(POLL_S)
-            st = s.sh(f"cd {shlex.quote(remote_root)} && "
-                      f"if [ -f {shlex.quote(out_rel)}/.all_done ]; then echo ALL_DONE; fi; "
-                      f"tail -n 1 {shlex.quote(out_rel)}/steps.tsv 2>/dev/null || true", check=False, quiet=True)
+            try:     # the sweep does not depend on this connection: a dropped poll must not end it
+                st = s.sh(f"cd {shlex.quote(remote_root)} && "
+                          f"if [ -f {shlex.quote(out_rel)}/.all_done ]; then echo ALL_DONE; fi; "
+                          f"tail -n 1 {shlex.quote(out_rel)}/steps.tsv 2>/dev/null || true", check=False, quiet=True,
+                          timeout=300)
+                lost = 0
+            except (ColabError, subprocess.TimeoutExpired) as e:
+                lost += 1
+                why = (str(e).strip().splitlines() or ["?"])[-1][:120]
+                print(f"[colab] {time.strftime('%H:%M')} no answer ({lost}/{MAX_LOST_POLLS}): {why}", file=sys.stderr)
+                if lost >= MAX_LOST_POLLS or time.time() > deadline:
+                    raise ColabError(f"lost the machine; steps saved so far are in {out_rel}") from e
+                continue
             if "ALL_DONE" in st:
                 break
             step = st.strip().splitlines()[-1] if st.strip() else ""
             if step and step != last:
                 print(f"[colab] {time.strftime('%H:%M')} finished step: {step}")
                 last = step
+                try:     # keep every finished step: the machine can disappear at any time
+                    fetch()
+                except (ColabError, subprocess.TimeoutExpired, tarfile.TarError) as e:
+                    print(f"[colab] could not save results yet: {str(e)[-120:]}", file=sys.stderr)
             if time.time() > deadline:
                 print("[colab] time limit reached: fetching what exists and stopping the session", file=sys.stderr)
                 s.sh("pkill -f run_all.sh || true", check=False, quiet=True)
                 break
 
         # 4. results back
-        s.sh(f"cd {shlex.quote(remote_root)} && tar czf /content/bia_results.tgz {shlex.quote(out_rel)}", quiet=True)
-        local_tgz = Path(tmp) / "results.tgz"
-        s.download("/content/bia_results.tgz", local_tgz)
-        with tarfile.open(local_tgz) as tar:
-            tar.extractall(ROOT, filter="data")
+        fetch()
     return ROOT / out_rel
