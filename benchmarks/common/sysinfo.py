@@ -182,8 +182,11 @@ def main(argv=None):
     a = p.parse_args(argv)
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
-    (out / "sysinfo.json").write_text(json.dumps(redact(collect_sysinfo()), indent=1, default=str))
-    (out / "env.json").write_text(json.dumps(redact(collect_env()), indent=1, default=str))
+    for name, collect in (("sysinfo.json", collect_sysinfo), ("env.json", collect_env)):
+        # jobs of one run share the directory and may write at the same moment: replace atomically
+        tmp = out / f".{name}.{platform.node()}.{os.getpid()}"
+        tmp.write_text(json.dumps(redact(collect()), indent=1, default=str))
+        tmp.replace(out / name)
     print(f"wrote {out}/sysinfo.json and env.json")
 
 

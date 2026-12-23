@@ -172,3 +172,20 @@ def test_background_launch_returns_at_once(fake_colab):
     t0 = _t.time()
     s.sh("true && { setsid nohup sleep 20 > /dev/null 2>&1 < /dev/null & }", quiet=True)
     assert _t.time() - t0 < 10
+
+
+def test_no_answer_from_colab_still_warns_about_leftover_machines(monkeypatch, capsys):
+    import subprocess
+
+    from bench import colab as C
+    from bench.platforms import load_platforms
+
+    def fake(*args, **kw):
+        if args[0] == "new":
+            raise subprocess.TimeoutExpired(args, 900)
+        return subprocess.CompletedProcess(args, 0, "one unnamed machine", "")
+
+    monkeypatch.setattr(C, "_colab", fake)
+    with pytest.raises(C.ColabError, match="colab new failed"):
+        C.Session(load_platforms()["colab_tpu_v5e"], "x").__enter__()
+    assert "one unnamed machine" in capsys.readouterr().err

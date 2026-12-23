@@ -337,17 +337,22 @@ def _build_jobs(p: Platform, cfg: Dict, suite: str, models: List[str], run_id: s
                 items = ep["n_items"][m]
                 if smoke:
                     items = max(2 * bs * n, int(items * ep["smoke_fraction"]))
-                # twice the expected time, plus loading, warmup and the wait for worker 0's preflight
-                budget = int(2 * items / (p.ep["rate"][m] * n)) + 900 + p.preflight_budget_s + p.step_budget_extra_s
-                cmd = (f"python -m benchmarks.sweep --suite ep --model {m} --mode infer --batch-size {bs}"
-                       f" --n-items {items} --shard $EP_RANK --n-shards {n}"
-                       f" --warmup-min {warm['min']} --warmup-max {warm['max']}{energy}"
-                       f" --out-dir {out}/{m}/ep_n{n}")
-                steps.append(Step(f"{m}_ep_n{n}", cmd, budget))
+                steps.append(ep_step(p, cfg, m, items, n, f"{m}_ep_n{n}", f"{out}/{m}/ep_n{n}"))
             jobs.append(Job(f"{suite}_n{n}", n, steps, models=wanted, workers=True))
         return jobs
 
     raise SystemExit(f"unknown suite {suite}")
+
+
+def ep_step(p: Platform, cfg: dict, model: str, items: int, n: int, name: str, out_dir: str) -> Step:
+    """`items` of one model over `n` independent workers of one platform."""
+    warm = {**cfg.get("warmup", {"min": 3, "max": 20}), **(p.warmup or {})}
+    # twice the expected time, plus loading, warmup and the wait for worker 0's preflight
+    budget = int(2 * items / (p.ep["rate"][model] * n)) + 900 + p.preflight_budget_s + p.step_budget_extra_s
+    return Step(name, f"python -m benchmarks.sweep --suite ep --model {model} --mode infer"
+                      f" --batch-size {p.ep['batch_size'][model]} --n-items {items} --shard $EP_RANK --n-shards {n}"
+                      f" --warmup-min {warm['min']} --warmup-max {warm['max']}{' --energy' if p.energy else ''}"
+                      f" --out-dir {out_dir}", budget)
 
 
 def _with_preflight(jobs, p):

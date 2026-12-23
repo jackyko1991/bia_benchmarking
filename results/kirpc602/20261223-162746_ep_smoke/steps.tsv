@@ -1,0 +1,6 @@
+ep_smoke_n1_r0	cellpose_ep_n1	0	137
+ep_smoke_n1_r0	plantseg_ep_n1	0	92
+ep_smoke_n2_r1	cellpose_ep_n2	0	81
+ep_smoke_n2_r0	cellpose_ep_n2	0	74
+ep_smoke_n2_r1	plantseg_ep_n2	0	63
+ep_smoke_n2_r0	plantseg_ep_n2	0	62

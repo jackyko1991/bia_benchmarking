@@ -39,3 +39,6 @@ __pycache__/
 # Multi-platform runner
 runs/
 slurm_logs/*/
+
+# start barrier of the ep suite
+results/**/ready_*

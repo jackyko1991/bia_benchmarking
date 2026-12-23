@@ -1,10 +1,63 @@
 # BIA Benchmark
 
-Throughput, memory, energy, and multi-GPU scaling benchmarks for four common bioimage-analysis (BIA) models across workstations, unified-memory desktops, and HPC GPUs (NVIDIA CUDA, AMD ROCm, and Apple MPS).
+Throughput, memory, energy, and multi-GPU scaling benchmarks for common bioimage-analysis (BIA) models across workstations, unified-memory desktops, and HPC GPUs (NVIDIA CUDA, AMD ROCm, and Apple MPS).
 
 One CLI runner (`pixi run bench …`) renders the same job script for every machine. Hardware, scheduler, and environment details live in one YAML file per platform under [config/platforms/](config/platforms/). Every backend pins **PyTorch `2.14.1`** and **Cellpose `4.1.1`** so cross-platform differences reflect hardware and vendor runtime rather than framework versions.
 
-**Contents:** [Quickstart](#quickstart) · [Models & Suites](#models--suites) · [Supported Platforms](#supported-platforms) · [Reports & Cost Analysis](#reports--cost-analysis) · [Adding a Platform](#adding-a-platform) · [Safety & Environments](#safety-guards--environments) · [Repository Layout](#repository-layout) · [Technical Notes](docs/benchmark_notes.md)
+**Contents:** [Results](#results) ([single device](#single-device), [parallel devices](#parallel-devices)) · [Quickstart](#quickstart) · [Models & Suites](#models--suites) · [Supported Platforms](#supported-platforms) · [Reports & Cost Analysis](#reports--cost-analysis) · [Adding a Platform](#adding-a-platform) · [Safety & Environments](#safety-guards--environments) · [Repository Layout](#repository-layout) · [Technical Notes](docs/benchmark_notes.md)
+
+---
+
+## Results
+
+Images and volumes are synthetic and already in memory, so these numbers show the hardware and its software, not disk or network speed. Speeds exclude model loading and warm-up unless stated.
+
+### Single device
+
+One GPU, with the batch size that gave the best speed on that device.
+
+- **Large 2D models run fastest on the MI355X:** about 1.8× the best GH200 for Cellpose and 2.2× for μSAM2.
+- **3D models run fastest on the GH200.** For 3D μSAM2, AMD's library falls back to slow routines and the MI355X is about 13× slower.
+- **Larger batches help some models much more than others.** On the large GPUs Cellpose gains about 10%; PlantSeg, StarDist and Noise2Void gain several times over.
+- **The fastest device is not always the most efficient.** The A100s use the least energy per Cellpose image.
+
+![Best speed of each model on each device](docs/img/single_device/peak_speed.png)
+
+![Speed at different batch sizes](docs/img/single_device/batch_size.png)
+
+![Energy per image or volume](docs/img/single_device/energy.png)
+
+Energy is what each GPU's own counter reports. It leaves out the rest of the computer, and vendors may not count exactly the same parts.
+
+**Largest batch that ran on each device**
+
+<!-- batch-table -->
+| Device | Cellpose | μSAM2 | InstanSeg | StarDist | Noise2Void | PlantSeg (3D) | μSAM2 (3D) | Noise2Void training | PlantSeg (3D) training |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| MI355X 288 GB | 128 | 64 | 256 | 512 | 8,192 | 64 | 1 | 128 | 8 |
+| GH200 144 GB | 64 | 32 | 512 | 2,048 | 32,768 | 32 | 4 | 8,192 | 16 |
+| GH200 96 GB | 64 | 32 | 512 | 1,024 | 16,384 | 32 | 2 | 4,096 | 8 |
+| A100 80 GB | 32 | 32 | 256 | 1,024 | 16,384 | 16 | 2 | 4,096 | 8 |
+| A100 40 GB | 16 | 32 | 128 | 512 | 8,192 | 8 | 1 | 2,048 | 4 |
+| RTX A4500 20 GB | 8 | 16 | 64 | 256 | 4,096 | 4 | out of memory | 1,024 | 2 |
+| Quadro RTX 4000 8 GB | 4 | 8 | 32 | 128 | 1,024 | 2 | out of memory | 512 | out of memory |
+| T4 16 GB (Colab) | 8 | 16 | 64 | 128 | 2,048 | 4 | out of memory | 1,024 | 1 |
+<!-- /batch-table -->
+
+Batch sizes were doubled until memory ran out, a run failed, or the time limit was reached, so some devices could go higher. Results for the Colab TPU v5e will be added when its sweep is complete.
+
+### Parallel devices
+
+One dataset of 20,000 images (Cellpose) or 20,000 volumes (PlantSeg) is split over several GPUs. Each GPU works through its own share without communicating with the others, as when segmenting a large screen.
+
+- **Speed scales almost perfectly:** 16 MI355X GPUs on two nodes reach 96% (Cellpose) and 94% (PlantSeg) of perfect scaling.
+- **More GPUs do not always finish sooner.** With this dataset, 8 and 16 GPUs both took about 10 minutes in total, because every GPU first spends several minutes loading and warming up.
+
+![Speed and total time on 1, 8 and 16 GPUs](docs/img/parallel_devices/multi_gpu.png)
+
+Runs on the GH200 clusters, and one dataset shared between several clusters and workstations, will be added here.
+
+All figures are also available as SVG in [docs/img/](docs/img/). Redraw them with `python -m analysis.readme_figures`.
 
 ---
 

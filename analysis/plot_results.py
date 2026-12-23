@@ -46,7 +46,7 @@ from matplotlib.ticker import NullFormatter  # noqa: E402
 from analysis import costs as costmod  # noqa: E402
 from analysis import tables  # noqa: E402
 from analysis.load import load_platforms, load_results, load_sysinfo  # noqa: E402
-from analysis.style import (ARCH_CLASS_ORDER, ENERGY_HATCH, MODE_STYLES,  # noqa: E402
+from analysis.style import (PANEL_IN, ARCH_CLASS_ORDER, ENERGY_HATCH, MODE_STYLES,  # noqa: E402
                             STATUS_COLORS, STATUS_MARKERS, STATUS_MISSING_COLOR, STATUS_ORDER,
                             TIER_COLORS, TIER_LABELS, TIER_ORDER, VENDOR_COLORS,
                             VENDOR_MARKERS, model_label, panel_title,
@@ -54,7 +54,7 @@ from analysis.style import (ARCH_CLASS_ORDER, ENERGY_HATCH, MODE_STYLES,  # noqa
 
 log = logging.getLogger(__name__)
 
-PANEL_W, PANEL_H = 4.2, 3.2   # inches per subplot
+PANEL_W, PANEL_H = PANEL_IN, PANEL_IN   # inches per subplot
 DPI = 150
 
 

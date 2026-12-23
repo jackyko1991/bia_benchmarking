@@ -287,7 +287,14 @@ def _redact_dir(dest: Path) -> None:
 
     from benchmarks.common.sysinfo import redact
     for f in list(dest.glob("*/sysinfo.json")) + list(dest.glob("*/env.json")):
-        f.write_text(json.dumps(redact(json.loads(f.read_text())), indent=1, default=str))
+        try:
+            doc, end = json.JSONDecoder().raw_decode(f.read_text())
+            if f.read_text()[end:].strip():
+                print(f"warning: {f} has leftover text after the JSON (two writers); dropped", file=sys.stderr)
+        except ValueError as e:      # never leave an uncleaned file behind, nor stop cleaning the rest
+            print(f"warning: {f} is damaged ({e}); replaced by a note", file=sys.stderr)
+            doc = {"error": "damaged file, removed on fetch"}
+        f.write_text(json.dumps(redact(doc), indent=1, default=str))
 
 
 def cmd_fetch(a):
@@ -327,6 +334,11 @@ def main(argv=None):
             s.add_argument("--keep", action="store_true", help="colab: leave the session running afterwards")
             s.add_argument("--dry-run", action="store_true")
         s.set_defaults(fn=fn)
+    s = sub.add_parser("combined", help="one dataset split over several platforms at once")
+    s.add_argument("--use", required=True, help="platform:gpus,... e.g. zenith_mi355x:8,kirpc602:2")
+    s.add_argument("--splits", default="proportional,equal")
+    s.add_argument("--yes", action="store_true", help="submit/run; without it only the plan and cost are shown")
+    s.set_defaults(fn=lambda a: __import__("bench.combined", fromlist=["cmd"]).cmd(a))
     a = ap.parse_args(argv)
     try:
         a.fn(a)

@@ -124,7 +124,10 @@ class Session:
         accel = ["--tpu", self.tpu] if self.tpu else ["--gpu", self.gpu]
         args = ["new", "-s", self.name, *accel] + (["--high-mem"] if self.high_mem else [])
         print(f"[colab] starting session {self.name} ({accel[1]}{', high-mem' if self.high_mem else ''})")
-        r = _colab(*args, timeout=900)
+        try:
+            r = _colab(*args, timeout=900)
+        except subprocess.TimeoutExpired:
+            r = subprocess.CompletedProcess(args, 124, "", "no answer from Colab after 900 s")
         if r.returncode != 0:
             # the request can still be granted minutes later, as an unnamed machine that is billed
             ls = _colab("sessions", timeout=60)

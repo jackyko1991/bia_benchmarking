@@ -12,6 +12,8 @@ OKABE_ITO = ["#0072B2", "#E69F00", "#009E73", "#CC79A7", "#56B4E9",
              "#D55E00", "#F0E442", "#000000"]
 EXTRA = ["#7F7F7F", "#8C564B", "#17BECF", "#BCBD22"]
 
+PANEL_IN = 4.0      # every subplot is 4 x 4 inches
+
 TIER_ORDER = ["workstation", "desktop_unified", "datacenter", "cloud", "unknown"]
 TIER_COLORS = {
     "workstation": "#E69F00",

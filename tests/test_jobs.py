@@ -190,3 +190,16 @@ def test_rocm_python_shim_only_on_rocm_with_local_scratch():
         assert ("BENCH_LOCAL/py/bin" in text) is want
         if want:   # after activation (needs CONDA_PREFIX), before the first python
             assert text.index("shell-hook") < text.index("BENCH_LOCAL/py/bin") < text.index("python -m benchmarks.preflight")
+
+
+def test_fetch_cleans_provenance_files_damaged_by_two_writers(tmp_path):
+    import json
+
+    from bench.__main__ import _redact_dir
+
+    for name, text in (("a", '{"x": 1}\n "tail": 2}'), ("b", '{"x": '), ("c", '{"x": 3}')):
+        (tmp_path / name).mkdir()
+        (tmp_path / name / "env.json").write_text(text)
+    _redact_dir(tmp_path)
+    docs = [json.loads((tmp_path / n / "env.json").read_text()) for n in "abc"]
+    assert docs[0] == {"x": 1} and "error" in docs[1] and docs[2] == {"x": 3}
