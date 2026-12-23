@@ -70,8 +70,21 @@ MODEL_ORDER = ["cellpose", "microsam2", "instanseg", "stardist", "noise2void", "
 ENERGY_HATCH = {"energy_counter": "", "avg_power_smoothed": "//"}
 
 
+# What limits a model when it is not the GPU: printed under its panel title.
+# InstanSeg, GH200, 2026-12-23 (bs16, per image): network 4.9 ms, normalisation 0.5 ms,
+# per-image post-processing inside the TorchScript model 23.7 ms (81 %); GPU busy ~26 %.
+MODEL_NOTES = {
+    "instanseg": "bottleneck: per-image post-processing, not the GPU",
+}
+
+
 def model_label(model: str) -> str:
     return MODEL_LABELS.get(model, model)
+
+
+def panel_title(model: str, mode: str) -> str:
+    note = MODEL_NOTES.get(model)
+    return f"{model_label(model)} — {mode}" + (f"\n({note})" if note else "")
 
 
 def model_sort_key(model: str):

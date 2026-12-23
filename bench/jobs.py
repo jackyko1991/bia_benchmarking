@@ -75,6 +75,24 @@ def _local_scratch(p: Platform) -> List[str]:
     ]
 
 
+def _rocm_python_shim(p: Platform) -> List[str]:
+    """torch's bundled libdrm_amdgpu looks for amdgpu.ids in /opt/amdgpu and, if that is missing,
+    walks the whole prefix of the running python binary at every start: minutes on Lustre.
+    Run python from a node-local prefix holding only the binary, the file and a link to lib/."""
+    if p.backend != "rocm" or not (p.env or {}).get("local_scratch"):
+        return []
+    return [
+        'if [[ -n "${BENCH_LOCAL:-}" && ! -e /opt/amdgpu/share/libdrm/amdgpu.ids ]]; then',
+        '  _ids=$(ls "$CONDA_PREFIX"/lib/python3*/site-packages/torch/share/libdrm/amdgpu.ids 2>/dev/null | head -1 || true)',
+        '  if [[ -n "$_ids" ]]; then',
+        '    mkdir -p "$BENCH_LOCAL/py/bin"; cp "$_ids" "$BENCH_LOCAL/py/"',
+        '    cp "$(readlink -f "$CONDA_PREFIX/bin/python")" "$BENCH_LOCAL/py/bin/python"',
+        '    ln -s "$CONDA_PREFIX/lib" "$BENCH_LOCAL/py/lib"; export PATH="$BENCH_LOCAL/py/bin:$PATH"',
+        '  fi',
+        'fi',
+    ]
+
+
 def _fmt_time(seconds: int) -> str:
     m = -(-seconds // 60)
     return f"{m // 60:02d}:{m % 60:02d}:00"
@@ -163,6 +181,7 @@ def render(p: Platform, job: Job, run_id: str, remote_root: str, cache_root: str
         "set +u",
         _activation(p),
         "set -u",
+        *_rocm_python_shim(p),
         f"OUT={out_dir}",
         'mkdir -p "$OUT" slurm_logs',
         'echo "[bench] $(date -Is) host=$(hostname) job=${SLURM_JOB_ID:-local} tag=' + job.tag + '"',

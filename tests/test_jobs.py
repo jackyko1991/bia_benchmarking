@@ -178,3 +178,15 @@ def test_platform_compile_budgets():
     _, b = _jobs("bmrc_gh200", "smoke")
     assert z[0].preflight_s == 900 and b[0].preflight_s == J.PREFLIGHT_BUDGET_S
     assert [s.budget_s - 2700 for s in z[0].steps] == [s.budget_s for s in b[0].steps]
+
+
+def test_rocm_python_shim_only_on_rocm_with_local_scratch():
+    # torch's libdrm walks the python prefix on Lustre at every start without this
+    from bench.platforms import get_platform
+
+    for name, want in (("zenith_mi355x", True), ("bmrc_gh200", False)):
+        p, (_, js) = get_platform(name), _jobs(name, "smoke")
+        text = J.render(p, js[0], "r", "/x", "/c", slurm=True)
+        assert ("BENCH_LOCAL/py/bin" in text) is want
+        if want:   # after activation (needs CONDA_PREFIX), before the first python
+            assert text.index("shell-hook") < text.index("BENCH_LOCAL/py/bin") < text.index("python -m benchmarks.preflight")

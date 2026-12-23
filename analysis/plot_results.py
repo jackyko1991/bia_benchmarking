@@ -49,7 +49,7 @@ from analysis.load import load_platforms, load_results, load_sysinfo  # noqa: E4
 from analysis.style import (ARCH_CLASS_ORDER, ENERGY_HATCH, MODE_STYLES,  # noqa: E402
                             STATUS_COLORS, STATUS_MARKERS, STATUS_MISSING_COLOR, STATUS_ORDER,
                             TIER_COLORS, TIER_LABELS, TIER_ORDER, VENDOR_COLORS,
-                            VENDOR_MARKERS, model_label,
+                            VENDOR_MARKERS, model_label, panel_title,
                             model_sort_key, platform_colors)
 
 log = logging.getLogger(__name__)
@@ -161,7 +161,7 @@ def plot_batch_scaling(df: pd.DataFrame, figures_dir: Path) -> None:
                 set_log2_axis(ax, sub["batch_size"])
                 ax.set_xlabel("Batch size")
                 ax.set_ylabel(ylabel, fontsize=9)
-                ax.set_title(f"{model_label(model)} — {mode}", fontsize=10)
+                ax.set_title(panel_title(model, mode), fontsize=10)
                 ax.grid(alpha=0.3)
                 ax.set_ylim(bottom=0)
         label = pdf["label"].iloc[0]
@@ -220,7 +220,7 @@ def _bar_panels(pk: pd.DataFrame, value: str, ylabel: str, order_fn, color_fn, p
             if note:
                 ax.set_xlabel(note, fontsize=7, color="#D55E00")
         ax.set_ylabel(ylabel, fontsize=9)
-        ax.set_title(f"{model_label(model)} — {mode}", fontsize=10, pad=14 if group_col else 6)
+        ax.set_title(panel_title(model, mode), fontsize=10, pad=14 if group_col else 6)
         ax.grid(axis="y", alpha=0.3)
         ax.margins(y=0.25)
     fig.legend(handles=legend, loc="upper center", ncol=len(legend), fontsize=8,
@@ -435,7 +435,7 @@ def plot_gpu_scaling(df: pd.DataFrame, figures_dir: Path) -> None:
             set_log2_axis(ax, ns)
             ax.set_xlabel("Number of GPUs")
             ax.set_ylabel(yl, fontsize=9)
-            ax.set_title(f"{model_label(model)} — {mode}", fontsize=10)
+            ax.set_title(panel_title(model, mode), fontsize=10)
             ax.grid(alpha=0.3)
         ax_e.set_ylim(0, max(1.15, float(sub["efficiency"].max()) * 1.1))
     hl = list(handles.values()) + [Line2D([], [], color="0.5", ls=":", label="ideal")]
@@ -494,7 +494,7 @@ def plot_placement(plan: pd.DataFrame, figures_dir: Path) -> None:
         ax.set_xlabel(f"Time to solution (s, log) — N={int(sub['reference_n'].iloc[0])}",
                       fontsize=8)
         ax.set_ylabel("£ per image (log)", fontsize=9)
-        ax.set_title(f"{model_label(model)} — {mode}", fontsize=10)
+        ax.set_title(panel_title(model, mode), fontsize=10)
         ax.grid(alpha=0.3, which="both")
     legend = _tier_legend(plan) + [
         Line2D([], [], linestyle="", marker=VENDOR_MARKERS.get(v, "P"), color="0.4",
