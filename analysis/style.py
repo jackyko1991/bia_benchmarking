@@ -32,10 +32,11 @@ VENDOR_COLORS = {
     "nvidia": "#009E73",
     "amd": "#D55E00",
     "apple": "#7F7F7F",
+    "google": "#0072B2",
     "unknown": "#CCCCCC",
 }
 
-VENDOR_MARKERS = {"nvidia": "o", "amd": "s", "apple": "^", "unknown": "P"}
+VENDOR_MARKERS = {"nvidia": "o", "amd": "s", "apple": "^", "google": "D", "unknown": "P"}
 
 ARCH_CLASS_ORDER = ["x86 + discrete", "aarch64 + coherent", "unified SoC", "other"]
 

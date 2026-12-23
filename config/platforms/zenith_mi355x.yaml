@@ -9,14 +9,16 @@ memory_model: discrete
 transport: slurm
 hpcx_profile: zenith
 gpus_per_node: 8
-remote_root: "$HOME/rds/TBD/bia_benchmarking"  # TODO: RDS dir of airr-p149-zenith-storage (ls ~/rds after login)
-cache_root: "$HOME/rds/TBD/bia_benchmark_cache"
+remote_root: "$HOME/rds/rds-airr-p149-QwBdZDMYFPY/bia_benchmarking"  # 5 TB project RDS
+cache_root: "$HOME/rds/rds-airr-p149-QwBdZDMYFPY/bia_benchmark_cache"
 env:
   pixi_env: rocm
   install: pixi
+  local_scratch: /local   # node NVMe: MIOpen SQLite DB + TMPDIR hang on Lustre
   modules:
     - module purge
     - module load rhel9/default-amdgpu-zenith
+    - export PYTHONPATH="/software/externals/rocm/rocm-7.14/share/amd_smi${PYTHONPATH:+:$PYTHONPATH}"   # amdsmi (energy)
   vars:
     NCCL_DEBUG: WARN
 slurm:
@@ -26,5 +28,10 @@ slurm:
   cpus_per_gpu: 16
   mem_per_gpu: ""
 warmup: {min: 5, max: 30}   # MIOpen kernel search
+# First call of each conv shape: MIOpen search + compile. Measured 2026-12-22 at batch 1: Cellpose 2 min,
+# PlantSeg infer 3 min, PlantSeg train 8.5 min, uSAM2 3D > 14 min.
+preflight_budget_s: 900
+step_budget_extra_s: 2700
+point_timeout_extra_s: 1800
 energy: true
 hardware_notes: "gfx950, 288 GB HBM3E per GPU; billed per allocated GPU-hour even when idle."

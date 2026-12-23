@@ -37,14 +37,42 @@ class Job:
     steps: List[Step] = field(default_factory=list)
     preflight_dist: bool = False
     models: List[str] = field(default_factory=list)   # preflight checks only these ([] = all)
+    preflight_s: int = PREFLIGHT_BUDGET_S
 
     @property
     def budget_s(self) -> int:
-        return PREFLIGHT_BUDGET_S + SETUP_MARGIN_S + sum(s.budget_s for s in self.steps)
+        return self.preflight_s + SETUP_MARGIN_S + sum(s.budget_s for s in self.steps)
 
 
 def new_run_id(suite: str) -> str:
     return f"{_dt.datetime.now().strftime('%Y%m%d-%H%M%S')}_{suite}"
+
+
+def _local_scratch(p: Platform) -> List[str]:
+    """MIOpen's SQLite kernel DB and compiler temp files hang on Lustre (no POSIX locks):
+    with env.local_scratch set, keep TMPDIR + MIOpen DB on node-local disk for the job,
+    seeded from and copied back to the shared cache."""
+    d = (p.env or {}).get("local_scratch")
+    if not d:
+        return []
+    return [
+        f'if [[ -d {shlex.quote(d)} && -w {shlex.quote(d)} ]]; then',
+        f'  BENCH_LOCAL={shlex.quote(d)}/bia_"${{SLURM_JOB_ID:-$$}}"',
+        '  mkdir -p "$BENCH_LOCAL"/{tmp,miopen}',
+        '  cp -a "$BENCH_CACHE_ROOT/miopen/." "$BENCH_LOCAL/miopen/" 2>/dev/null || true',
+        '  export TMPDIR="$BENCH_LOCAL/tmp" MIOPEN_USER_DB_PATH="$BENCH_LOCAL/miopen" MIOPEN_CUSTOM_CACHE_DIR="$BENCH_LOCAL/miopen"',
+        # jobs of one sweep end concurrently: rename each file into place (never a half-written DB)
+        '  _miopen_back() {',
+        '    local f b',
+        '    for f in "$BENCH_LOCAL"/miopen/*; do',
+        '      [[ -f "$f" ]] || continue; b="$BENCH_CACHE_ROOT/miopen/$(basename "$f")"',
+        '      cp "$f" "$b.tmp.$$.$(hostname)" 2>/dev/null && mv -f "$b.tmp.$$.$(hostname)" "$b" || true',
+        '    done',
+        '    rm -rf "$BENCH_LOCAL"',
+        '  }',
+        '  trap _miopen_back EXIT',
+        'fi',
+    ]
 
 
 def _fmt_time(seconds: int) -> str:
@@ -126,6 +154,9 @@ def render(p: Platform, job: Job, run_id: str, remote_root: str, cache_root: str
         'export MICROSAM_CACHEDIR="$BENCH_CACHE_ROOT/microsam" INSTANSEG_BIOIMAGEIO_PATH="$BENCH_CACHE_ROOT/instanseg"',
         'export MIOPEN_USER_DB_PATH="$BENCH_CACHE_ROOT/miopen" MIOPEN_CUSTOM_CACHE_DIR="$BENCH_CACHE_ROOT/miopen"',
         'export PYTHONUNBUFFERED=1',
+        # some site modules (Zenith) export OMP_NUM_THREADS=1: give torch the CPUs SLURM granted
+        'if [[ -n "${SLURM_CPUS_PER_TASK:-}" ]]; then export OMP_NUM_THREADS="$SLURM_CPUS_PER_TASK"; fi',
+        *_local_scratch(p),
         # activation scripts (pixi shell-hook, pixi-pack activate.sh) are not nounset-safe:
         # e.g. LD_LIBRARY_PATH="$CONDA_PREFIX/lib:$LD_LIBRARY_PATH" when it is unset on compute nodes
         'export LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}"',
@@ -143,7 +174,7 @@ def render(p: Platform, job: Job, run_id: str, remote_root: str, cache_root: str
         "fi",
         "",
         "# ── preflight (fail fast: nothing else runs if this fails) ──",
-        f"timeout {PREFLIGHT_BUDGET_S} python -m benchmarks.preflight --expect-backend {p.backend}"
+        f"timeout {job.preflight_s} python -m benchmarks.preflight --expect-backend {p.backend}"
         + (f" --models {','.join(job.models)}" if job.models else "")
         + f" 2>&1 | tee \"$OUT/preflight_{job.tag}.log\"",
     ]
@@ -176,6 +207,11 @@ def render(p: Platform, job: Job, run_id: str, remote_root: str, cache_root: str
 
 def build_jobs(p: Platform, cfg: Dict, suite: str, models: List[str], run_id: str,
                per_model_jobs: bool) -> List[Job]:
+    return _with_preflight(_build_jobs(p, cfg, suite, models, run_id, per_model_jobs), p)
+
+
+def _build_jobs(p: Platform, cfg: Dict, suite: str, models: List[str], run_id: str,
+                per_model_jobs: bool) -> List[Job]:
     out = f"results/{p.name}/{run_id}"
     warm = {**cfg["warmup"], **(p.warmup or {})}
     energy = " --energy" if p.energy else ""
@@ -200,9 +236,9 @@ def build_jobs(p: Platform, cfg: Dict, suite: str, models: List[str], run_id: st
             cmd = (f"python -m benchmarks.sweep --suite batch --model {model} --mode {mode}"
                    f" --batch-sizes {','.join(map(str, bs))} --n-iters {n_it}"
                    f" --warmup-min {wmin} --warmup-max {wmax}"
-                   f" --point-timeout {cfg['point_timeout_s']}{energy}{extend}"
+                   f" --point-timeout {cfg['point_timeout_s'] + p.point_timeout_extra_s}{energy}{extend}"
                    f" --output-csv {out}/{model}/batch_scale_{mode}.csv")
-            steps.append(Step(f"{model}_{mode}", cmd, budget))
+            steps.append(Step(f"{model}_{mode}", cmd, budget + p.step_budget_extra_s))
         return steps
 
     if suite == "preflight":
@@ -231,11 +267,17 @@ def build_jobs(p: Platform, cfg: Dict, suite: str, models: List[str], run_id: st
                            f" --batch-size {sc['batch_size'][m]} --n-iters {n_it}"
                            f" --warmup-min {sc['warmup_iters']}"
                            f" --output-csv {out}/{m}/gpu_scale_{mode}.csv")
-                    steps.append(Step(f"{m}_{mode}_n{n}", cmd, 900))
+                    steps.append(Step(f"{m}_{mode}_n{n}", cmd, 900 + p.step_budget_extra_s))
             jobs.append(Job(f"scale_n{n}", n, steps, preflight_dist=True, models=list(models)))
         return jobs
 
     raise SystemExit(f"unknown suite {suite}")
+
+
+def _with_preflight(jobs, p):
+    for j in jobs:
+        j.preflight_s = p.preflight_budget_s
+    return jobs
 
 
 def gpu_hours_upper_bound(jobs: List[Job]) -> float:

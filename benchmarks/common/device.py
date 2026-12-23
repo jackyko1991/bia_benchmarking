@@ -1,4 +1,5 @@
-"""Backend-neutral device layer: CUDA (NVIDIA), ROCm (AMD, via the torch.cuda API), MPS (Apple), CPU.
+"""Backend-neutral device layer: CUDA (NVIDIA), ROCm (AMD, via the torch.cuda API), MPS (Apple),
+XLA (Google TPU, via torch_xla), CPU.
 
 Every benchmark script goes through this module instead of calling torch.cuda.* directly,
 so timing, memory accounting and error classification are identical on every platform.
@@ -6,9 +7,13 @@ so timing, memory accounting and error classification are identical on every pla
 
 from __future__ import annotations
 
+import faulthandler
+import functools
+import importlib.util
 import logging
 import os
 import platform
+import signal
 import statistics
 import threading
 import time
@@ -18,6 +23,13 @@ from typing import Callable, List, Optional
 
 import torch
 
+# A step killed by `timeout` (SIGTERM) dumps every thread's Python stack first, so a hang
+# shows where it was stuck instead of ending as a silent exit 124.
+try:
+    faulthandler.register(signal.SIGTERM, all_threads=True, chain=True)
+except (AttributeError, ValueError, RuntimeError):  # no SIGTERM (Windows) or not main thread
+    pass
+
 log = logging.getLogger(__name__)
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -25,8 +37,38 @@ log = logging.getLogger(__name__)
 # ─────────────────────────────────────────────────────────────────────────────
 
 
+@functools.lru_cache(maxsize=1)
+def _xla_available() -> bool:
+    """torch_xla is only installed in the `tpu` env; BENCH_BACKEND=cpu forces it off."""
+    if os.environ.get("BENCH_BACKEND", "").lower() == "cpu" or importlib.util.find_spec("torch_xla") is None:
+        return False
+    os.environ.setdefault("PJRT_DEVICE", "TPU")
+    try:
+        import torch_xla  # noqa: F401
+        import torch_xla.runtime as xr
+        return xr.device_type() is not None
+    except Exception as e:  # noqa: BLE001
+        log.warning("torch_xla installed but no XLA device: %s", e)
+        return False
+
+
+def _xm():
+    import torch_xla.core.xla_model as xm
+    return xm
+
+
+def xla_step() -> None:
+    """End of one step on XLA: cut the lazy graph and dispatch it (asynchronously). torch_xla
+    only records operations until this, so without it a timed loop becomes one huge graph."""
+    if backend() == "xla":
+        import torch_xla
+        torch_xla.sync()
+
+
 def backend() -> str:
-    """cuda | rocm | mps | cpu. ROCm builds expose the torch.cuda API with torch.version.hip set."""
+    """cuda | rocm | mps | xla | cpu. ROCm builds expose the torch.cuda API with torch.version.hip set."""
+    if _xla_available():
+        return "xla"
     if torch.cuda.is_available():
         return "rocm" if getattr(torch.version, "hip", None) else "cuda"
     if getattr(torch.backends, "mps", None) and torch.backends.mps.is_available():
@@ -57,6 +99,9 @@ def get_device(rank: Optional[int] = None) -> torch.device:
         return torch.device(f"cuda:{local_rank() if rank is None else rank}")
     if b == "mps":
         return torch.device("mps")
+    if b == "xla":
+        import torch_xla
+        return torch_xla.device()
     return torch.device("cpu")
 
 
@@ -78,6 +123,10 @@ def sync() -> None:
         torch.cuda.synchronize()
     elif b == "mps":
         torch.mps.synchronize()
+    elif b == "xla":
+        import torch_xla
+        torch_xla.sync()                # flush pending lazy ops
+        _xm().wait_device_ops()         # ...and wait until the TPU has run them
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -88,6 +137,7 @@ MEM_METRIC = {
     "cuda": "allocator_peak",   # torch.cuda.max_memory_allocated
     "rocm": "allocator_peak",
     "mps": "driver_alloc",      # peak of polled torch.mps.driver_allocated_memory
+    "xla": "xla_peak",          # xm.get_memory_info peak_bytes_used (else bytes_used after sync)
     "cpu": "none",
 }
 
@@ -138,7 +188,20 @@ class MemoryTracker:
             self.peak_gb = torch.cuda.max_memory_allocated() / 1e9
         elif self._mps:
             self.peak_gb = self._mps.stop() / 1e9
+        elif self.backend == "xla":
+            m = _xla_mem()
+            # peak is process-wide on XLA (no reset): the sweep grows the batch, so it is still
+            # the peak of the current, largest batch
+            self.peak_gb = (m.get("peak_bytes_used") or m.get("bytes_used") or 0) / 1e9
         return self.peak_gb
+
+
+def _xla_mem() -> dict:
+    try:
+        m = _xm().get_memory_info(get_device())
+        return dict(m) if not isinstance(m, dict) else m
+    except Exception:  # noqa: BLE001
+        return {}
 
 
 def total_device_memory_gb() -> float:
@@ -150,6 +213,8 @@ def total_device_memory_gb() -> float:
             return torch.mps.recommended_max_memory() / 1e9
         except Exception:
             return 0.0
+    if b == "xla":
+        return (_xla_mem().get("bytes_limit") or 0) / 1e9
     return 0.0
 
 
@@ -169,12 +234,16 @@ STATUSES = ("ok", "oom", "unsupported_op", "timeout", "error")
 
 _OOM_PATTERNS = ("out of memory", "hip out of memory", "mps backend out of memory",
                  "hipErrorOutOfMemory".lower(), "cudnn_status_alloc_failed",
-                 "miopenstatusallocfailed")
+                 "miopenstatusallocfailed", "resource_exhausted", "resource exhausted",
+                 "ran out of memory in memory space hbm")
 _UNSUPPORTED_PATTERNS = ("not implemented for", "no kernel image is available",
                          "invalid device function", "not currently implemented for the mps",
                          "is not supported on", "hipErrorNoBinaryForGpu".lower(),
                          "miopenstatusunsupportedop", "unsupported operator",
-                         "unsupported dtype")
+                         "unsupported dtype",
+                         # kernel launch larger than CUDA allows (uSAM2 at batch 64, any GPU):
+                         # a limit of the software, not of the device's memory
+                         "invalid configuration argument")
 
 
 class BenchTimeout(Exception):
@@ -260,11 +329,16 @@ def timed_loop(step: Callable[[], None], n_iters: int) -> TimingResult:
     mem.start()
     t0 = time.perf_counter()
     clock.mark()
+    out, hold = None, backend() == "xla"
     for _ in range(n_iters):
-        step()
+        out = step()    # held until the sync: XLA skips results nobody references
+        xla_step()      # no-op off XLA; on XLA one graph per iteration, dispatched async
+        if not hold:
+            out = None  # elsewhere holding it would add one output to the peak memory
         clock.mark()
     sync()
     total = time.perf_counter() - t0
+    del out
     peak = mem.stop()
     return TimingResult(total_s=total, iter_s=clock.intervals(), peak_mem_gb=peak,
                         mem_metric=mem.metric)
@@ -279,8 +353,9 @@ def adaptive_warmup(step: Callable[[], None], min_iters: int = 3, max_iters: int
     while n < max_iters:
         sync()
         t0 = time.perf_counter()
-        step()
+        out = step()    # noqa: F841  kept alive through the sync (XLA)
         sync()
+        del out
         times.append(time.perf_counter() - t0)
         n += 1
         if n >= min_iters and len(times) >= 2:
@@ -335,8 +410,33 @@ def device_info() -> dict:
             info["runtime_version"] = f"cuda-{torch.version.cuda}"
             info["cuda_version"] = torch.version.cuda or "n/a"
         info["gpu_mem_total_gb"] = round(total_device_memory_gb(), 2)
+    elif b == "xla":
+        import torch_xla
+        info["gpu_name"] = _tpu_name()
+        info["runtime_version"] = f"xla-{torch_xla.__version__}"
+        info["gpu_mem_total_gb"] = round(total_device_memory_gb(), 2)
     elif b == "mps":
         info["gpu_name"] = f"Apple {platform.processor() or 'arm'} (MPS)"
         info["runtime_version"] = f"macos-{platform.mac_ver()[0]}"
         info["gpu_mem_total_gb"] = round(total_device_memory_gb(), 2)
     return info
+
+
+def _tpu_name() -> str:
+    """e.g. 'TPU v5 lite' (PJRT device kind); falls back to the accelerator env var."""
+    try:
+        import torch_xla.runtime as xr
+        kind = xr.global_runtime_device_attributes()[0].get("device_kind") if hasattr(
+            xr, "global_runtime_device_attributes") else None
+        if kind:
+            return str(kind)
+    except Exception:  # noqa: BLE001
+        pass
+    for k in ("TPU_ACCELERATOR_TYPE", "COLAB_TPU_ADDR", "TPU_NAME"):
+        if os.environ.get(k):
+            return f"TPU {os.environ[k]}"
+    try:
+        hw = _xm().xla_device_hw(get_device())
+        return "TPU" if hw == "TPU" else f"XLA:{hw}"     # XLA:CPU in local tests
+    except Exception:  # noqa: BLE001
+        return "TPU"

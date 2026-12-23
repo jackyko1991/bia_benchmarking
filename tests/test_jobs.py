@@ -144,7 +144,7 @@ def test_scale_jobs_have_dist_preflight():
 def test_budget_and_cost():
     _, js = _jobs("zenith_mi355x", "single")
     for j in js:
-        assert j.budget_s == J.PREFLIGHT_BUDGET_S + J.SETUP_MARGIN_S + sum(s.budget_s for s in j.steps)
+        assert j.budget_s == j.preflight_s + J.SETUP_MARGIN_S + sum(s.budget_s for s in j.steps)
     assert J.gpu_hours_upper_bound(js) == pytest.approx(sum(j.n_gpus * j.budget_s for j in js) / 3600)
 
 
@@ -170,3 +170,11 @@ def test_single_job_preflight_checks_only_its_model():
         assert f"benchmarks.preflight --expect-backend {p.backend} --models {j.models[0]} " in _render(p, j)
     p, js = _jobs("kirpc602", "preflight")
     assert "--models" not in _render(p, js[0])          # standalone preflight checks everything
+
+
+def test_platform_compile_budgets():
+    # Zenith (ROCm/MIOpen JIT) gets a longer preflight and extra seconds on every step
+    _, z = _jobs("zenith_mi355x", "smoke")
+    _, b = _jobs("bmrc_gh200", "smoke")
+    assert z[0].preflight_s == 900 and b[0].preflight_s == J.PREFLIGHT_BUDGET_S
+    assert [s.budget_s - 2700 for s in z[0].steps] == [s.budget_s for s in b[0].steps]

@@ -331,3 +331,16 @@ def test_report_writes_planning(tree, tmp_path, platforms):
         assert (figs / "tables" / name).exists(), name
     assert (figs / "placement_scatter.png").exists()
     assert "Placement summary" in (figs / "tables" / "placement.md").read_text()
+
+
+def test_cuda_launch_limit_is_unsupported_not_error():
+    # uSAM2 at batch 64: old CSVs say "error"; new runs and the report say unsupported_op
+    from analysis import load
+    from benchmarks.common import device as dev
+
+    msg = "CUDA error: invalid configuration argument"
+    assert dev.classify_exc(RuntimeError(msg)) == "unsupported_op"
+    root = Path(__file__).resolve().parents[1] / "results"
+    df = load.load_results(root)
+    r = df[(df["model"] == "microsam2") & (df["batch_size"] == 64) & (df["vendor"] == "nvidia")]
+    assert len(r) and "error" not in set(r["status"])

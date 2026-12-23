@@ -12,6 +12,7 @@ inputs on the host inside the timed loop; that is no longer done.)
 
 from __future__ import annotations
 
+from contextlib import contextmanager
 from typing import Any, Dict, Type
 
 import numpy as np
@@ -43,7 +44,9 @@ class Workload:
     def prepare(self, batch_size: int, seed: int = 0) -> Any:
         raise NotImplementedError
 
-    def step(self, state: Any) -> None:
+    def step(self, state: Any) -> Any:
+        """One iteration. Return the output (or loss): on XLA a result nobody holds is never
+        computed, so the timing loop keeps it alive until the step's sync."""
         raise NotImplementedError
 
     # helpers
@@ -56,8 +59,10 @@ class Workload:
 
     def _fwd_bwd(self, loss_fn):
         self.optimizer.zero_grad()
-        loss_fn().backward()
+        loss = loss_fn()
+        loss.backward()
         self.optimizer.step()
+        return loss
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -73,8 +78,14 @@ class Cellpose(Workload):
         from cellpose import models as cp_models
 
         self.device, self.mode = device, mode
-        use_gpu = device.type in ("cuda", "mps")
-        self.model = cp_models.CellposeModel(gpu=use_gpu, device=device if use_gpu else None)
+        use_gpu = device.type in ("cuda", "mps", "xla")
+        with _cpu_torch_load(device):
+            self.model = cp_models.CellposeModel(gpu=use_gpu, device=device if use_gpu else None)
+        if device.type == "xla":
+            # cellpose picks devices itself; never time a silent CPU fallback as a TPU result
+            on = {p.device.type for p in self.model.net.parameters()}
+            if on != {"xla"}:
+                raise NotImplementedError(f"cellpose placed its network on {sorted(on)}, not the XLA device")
 
     def prepare(self, batch_size, seed=0):
         rng = np.random.default_rng(seed)
@@ -138,10 +149,9 @@ class StarDist(Workload):
                 prob, dist = self.model(s["x"])
                 return stardist_loss(prob, dist, s["prob_t"], s["dist_t"], s["mask"])
 
-            self._fwd_bwd(loss)
-        else:
-            with torch.no_grad():
-                self.model(s["x"])
+            return self._fwd_bwd(loss)
+        with torch.no_grad():
+            return self.model(s["x"])
 
 
 class Noise2Void(Workload):
@@ -171,10 +181,9 @@ class Noise2Void(Workload):
 
             # Blind-spot masking is part of every N2V training step (as in the original).
             corrupted, target, mask = make_n2v_batch(s["x"])
-            self._fwd_bwd(lambda: n2v_loss(self.model(corrupted), target, mask))
-        else:
-            with torch.no_grad():
-                self.model(s["x"])
+            return self._fwd_bwd(lambda: n2v_loss(self.model(corrupted), target, mask))
+        with torch.no_grad():
+            return self.model(s["x"])
 
 
 class PlantSeg(Workload):
@@ -206,10 +215,29 @@ class PlantSeg(Workload):
 
     def step(self, s):
         if self.mode == "train":
-            self._fwd_bwd(lambda: self.criterion(self.model(s["x"]), s["t"]))
-        else:
-            with torch.no_grad():
-                self.model(s["x"])
+            return self._fwd_bwd(lambda: self.criterion(self.model(s["x"]), s["t"]))
+        with torch.no_grad():
+            return self.model(s["x"])
+
+
+@contextmanager
+def _cpu_torch_load(device):
+    """On XLA, model libraries' torch.load(map_location=<xla device>) fails ("don't know how to
+    restore data location"): load checkpoints on the CPU; load_state_dict then copies to XLA."""
+    if device.type != "xla":
+        yield
+        return
+    orig = torch.load
+
+    def _load(*a, **k):
+        k["map_location"] = "cpu"
+        return orig(*a, **k)
+
+    torch.load = _load
+    try:
+        yield
+    finally:
+        torch.load = orig
 
 
 def _blobs(rng, n, c, h, w, n_obj=30):
@@ -240,8 +268,14 @@ class MicroSAM2(Workload):
         from micro_sam.v2.util import autocast
 
         self.device, self.mode = device, mode
-        self.model = get_decoder(self.model_type, device=device).eval()
-        self._autocast = autocast
+        if device.type == "xla":   # micro-sam only accepts cpu/cuda/mps names: build on CPU, move
+            with _cpu_torch_load(device):
+                self.model = get_decoder(self.model_type, device="cpu").to(device).eval()
+        else:
+            self.model = get_decoder(self.model_type, device=device).eval()
+        # micro-sam's autocast picks bf16/fp16 for CUDA and MPS; TPUs run bf16 natively
+        self._autocast = autocast if device.type != "xla" else (
+            lambda d: torch.autocast("xla", dtype=torch.bfloat16))
 
     def _input(self, rng, bs):
         x = _blobs(rng, bs, 1, *self.shape[-2:])                       # (B, 1, Y, X)
@@ -253,7 +287,7 @@ class MicroSAM2(Workload):
 
     def step(self, s):
         with torch.no_grad(), self._autocast(self.device):
-            self.model(s["x"])
+            return self.model(s["x"])
 
 
 class MicroSAM2_3D(MicroSAM2):
@@ -288,7 +322,15 @@ class InstanSeg(Workload):
         from instanseg import InstanSeg as _InstanSeg
 
         self.device, self.mode = device, mode
-        self.runner = _InstanSeg(self.model_type, device=str(device), verbosity=0)
+        if device.type == "xla":   # instanseg only accepts cpu/cuda/mps names: build on CPU, move
+            self.runner = _InstanSeg(self.model_type, device="cpu", verbosity=0)
+            try:
+                self.runner.instanseg = self.runner.instanseg.to(device)
+            except AssertionError as e:   # raised inside torch.jit's .to(): TorchScript has no XLA
+                raise NotImplementedError("InstanSeg's TorchScript model cannot be moved to XLA") from e
+            self.runner.inference_device = device
+        else:
+            self.runner = _InstanSeg(self.model_type, device=str(device), verbosity=0)
         self.model = self.runner.instanseg
         self.pixel_size = float(self.model.pixel_size)   # inputs are at the model's pixel size
         self._target = torch.tensor([1, 1])              # nuclei and cells ("all_outputs")
@@ -305,7 +347,7 @@ class InstanSeg(Workload):
         with torch.no_grad():
             x = torch.stack([percentile_normalize(i) for i in s["x"]])
             with torch.autocast(self.device.type, enabled=self.device.type == "cuda"):
-                self.model(x, target_segmentation=self._target)
+                return self.model(x, target_segmentation=self._target)
 
 
 WORKLOADS: Dict[str, Type[Workload]] = {

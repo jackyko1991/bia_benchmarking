@@ -1,0 +1,23 @@
+name: colab_tpu_v5e
+label: "Colab TPU v5e"
+enabled: true
+tier: cloud
+arch: x86_64              # TPU VM host CPU
+vendor: google
+backend: xla
+memory_model: discrete
+transport: colab
+colab:
+  tpu: V5E1
+  high_mem: false
+gpus_per_node: 1          # one TPU chip
+remote_root: /content/bia_benchmarking
+cache_root: /content/bia_cache
+env:
+  pixi_env: tpu           # torch 2.9.0 + torch_xla 2.9.0 (newest torch_xla): see pixi.toml
+  install: pixi
+  vars:
+    PJRT_DEVICE: TPU
+warmup: {min: 3, max: 10}  # the first call of each batch size compiles; later ones are steady
+energy: false             # no NVML/amdsmi on TPU
+hardware_notes: "TPU v5e (v5 lite), 1 chip, 16 GB HBM2e. bf16 matrix units; XLA compiles per input shape (warmup absorbs it). Cellpose (sparse ops) and InstanSeg (TorchScript) cannot run under XLA: recorded as unsupported_op."

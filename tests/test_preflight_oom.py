@@ -21,7 +21,8 @@ class _Huge:
 
 class _Broken(_Huge):
     def step(self, s):
-        raise RuntimeError("no kernel image is available")
+        # an unclassified error (not oom / unsupported_op) must still fail the preflight
+        raise RuntimeError("illegal memory access was encountered")
 
 
 def test_oom_is_not_a_failure_but_other_errors_are(monkeypatch, capsys):

@@ -87,6 +87,14 @@ def _apple() -> dict:
             "hardware": _run(["system_profiler", "SPHardwareDataType", "-json"])}
 
 
+def _tpu() -> dict:
+    """Google TPU host (Colab/Cloud TPU VM): tpu-info ships with torch_xla[tpu]."""
+    env = {k: v for k, v in os.environ.items() if k.startswith(("TPU_", "COLAB_TPU", "PJRT_"))}
+    if not env and not shutil.which("tpu-info"):
+        return {}
+    return {"env": env, "tpu_info": _run(["tpu-info"]) if shutil.which("tpu-info") else ""}
+
+
 def collect_sysinfo() -> dict:
     info = {
         "collected_at": _dt.datetime.now(_dt.timezone.utc).isoformat(),
@@ -100,6 +108,7 @@ def collect_sysinfo() -> dict:
         "nvidia": _nvidia(),
         "amd": _amd(),
         "apple": _apple(),
+        "tpu": _tpu(),
     }
     try:
         import torch

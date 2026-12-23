@@ -21,6 +21,8 @@ as inactive/reserved (`-` in `bench list`) while keeping its slot.
 | `env.install` | `pixi` (pixi install on the login node) \| `pack` (pixi-pack built on login node, unpacked in-job, for offline nodes of another arch) |
 | `env.modules` | `module load` lines run before anything else |
 | `env.vars` | extra env vars for the job |
+| `preflight_budget_s` / `step_budget_extra_s` / `point_timeout_extra_s` | optional: preflight time limit (default 600 s) and seconds added to every sweep step budget / batch-size point, for JIT-compiling backends (ROCm/MIOpen) |
+| `env.local_scratch` | optional node-local dir (e.g. `/local`): TMPDIR and the MIOpen kernel DB live there during a job, seeded from and copied back to `cache_root/miopen` (SQLite locks hang on Lustre) |
 | `colab.gpu` | colab only: `T4` \| `L4` \| `G4` \| `A100` \| `H100`; `colab.high_mem` needs Colab Pro/Pro+ |
 | `slurm.*` | partition, account, `gpu_flag` (e.g. `--gres=gpu:{n}`), cpus/mem per GPU, time limits |
 | `warmup` | optional override of benchmark_config warmup |

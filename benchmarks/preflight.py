@@ -39,14 +39,18 @@ def check(name, fn):
 
 
 def _bench(fn, device, reps=5):
-    fn()
+    # results are held until the sync: XLA only computes tensors something still references
+    out = fn()
     if device.type != "cpu":
         dev.sync()
     t0 = time.perf_counter()
+    outs = []
     for _ in range(reps):
-        fn()
+        outs.append(fn())
+        dev.xla_step()
     if device.type != "cpu":
         dev.sync()
+    del out, outs
     return (time.perf_counter() - t0) / reps
 
 
@@ -75,7 +79,7 @@ def op_check(kind, device, min_speedup):
 
 def main(argv=None):
     p = argparse.ArgumentParser()
-    p.add_argument("--expect-backend", choices=["cuda", "rocm", "mps", "cpu"], required=True)
+    p.add_argument("--expect-backend", choices=["cuda", "rocm", "mps", "xla", "cpu"], required=True)
     p.add_argument("--min-speedup", type=float, default=3.0)
     p.add_argument("--models", default=",".join(workloads.WORKLOADS))
     p.add_argument("--dist", action="store_true", help="also test NCCL/RCCL all_reduce (torchrun)")
@@ -121,20 +125,26 @@ def main(argv=None):
 
     for name in a.models.split(","):
         def fwd(n=name):
-            # Too big for this device at batch 1 is a valid result (the sweep records it as oom),
-            # not a broken platform: report it and go on. Anything else still fails the job.
+            # Too big for this device at batch 1, or an op this backend lacks, is a valid result
+            # (the sweep records oom / unsupported_op), not a broken platform: report it and go
+            # on. Anything else still fails the job.
             w = s = None
             try:
                 w = workloads.get(n)
                 w.setup(device, "infer")
                 s = w.prepare(1)
-                w.step(s)
+                out = w.step(s)     # noqa: F841  held through the sync (XLA)
                 dev.sync()
                 return f"{w.shape_str}"
             except Exception as e:  # noqa: BLE001
-                if dev.classify_exc(e) != "oom":
-                    raise
-                return "OOM at batch 1 (does not fit this device; recorded by the sweep)"
+                kind = dev.classify_exc(e)
+                if kind == "oom":
+                    return "OOM at batch 1 (does not fit this device; recorded by the sweep)"
+                if kind == "unsupported_op":
+                    # e.g. sparse ops / TorchScript on TPU: a result about the model on this backend.
+                    # A broken backend still fails the op checks above.
+                    return f"UNSUPPORTED on this backend (recorded by the sweep): {str(e)[:120]}"
+                raise
             finally:
                 del w, s
                 dev.empty_cache()

@@ -24,15 +24,13 @@ def test_yaml_loads_and_name_matches_file(path: Path):
     assert p.tier in TIERS and p.backend in BACKENDS
     assert p.memory_model in MEMORY_MODELS and p.transport in TRANSPORTS
     assert p.gpus_per_node >= 1
-    assert p.pixi_env in ("cuda", "cuda13", "rocm", "mps")
+    assert p.pixi_env in ("cuda", "cuda13", "rocm", "mps", "tpu")
     assert p.install in ("pixi", "pack")
 
 
-def test_zenith_reports_placeholders():
-    # account is known (airr-p149-zenith-gpu); the RDS path stays TBD until first login
-    errs = PLATS["zenith_mi355x"].validate()
-    assert not any("account" in e for e in errs)
-    assert any("remote_root" in e for e in errs)
+def test_zenith_is_complete():
+    # account and RDS project dir filled in after first login (2026-12-22)
+    assert PLATS["zenith_mi355x"].validate() == []
 
 
 def test_placeholder_account_is_rejected():
@@ -49,7 +47,7 @@ def test_other_platforms_validate_clean(name):
 
 def test_backend_matches_vendor():
     for p in PLATS.values():
-        expected = {"nvidia": "cuda", "amd": "rocm", "apple": "mps"}[p.vendor]
+        expected = {"nvidia": "cuda", "amd": "rocm", "apple": "mps", "google": "xla"}[p.vendor]
         assert p.backend == expected, p.name
 
 

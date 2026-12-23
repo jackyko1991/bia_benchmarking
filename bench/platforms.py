@@ -13,7 +13,7 @@ PLATFORM_DIR = ROOT / "config" / "platforms"
 WORKLOAD_CFG = ROOT / "config" / "benchmark_config.yaml"
 
 TIERS = ("workstation", "desktop_unified", "datacenter", "cloud")
-BACKENDS = ("cuda", "rocm", "mps", "cpu")
+BACKENDS = ("cuda", "rocm", "mps", "xla", "cpu")
 MEMORY_MODELS = ("discrete", "coherent", "unified")
 TRANSPORTS = ("local", "ssh", "slurm", "colab")
 
@@ -35,10 +35,15 @@ class Platform:
     env: Dict[str, Any]
     hpcx_profile: str = ""
     slurm: Dict[str, Any] = field(default_factory=dict)
-    colab: Dict[str, Any] = field(default_factory=dict)   # transport colab: gpu, high_mem
+    colab: Dict[str, Any] = field(default_factory=dict)   # transport colab: gpu | tpu, high_mem
     warmup: Dict[str, int] = field(default_factory=dict)
     energy: bool = False
     hardware_notes: str = ""
+    # JIT-compiling backends (ROCm/MIOpen) spend minutes on the first call of each new conv
+    # shape: a longer preflight limit and extra seconds on every sweep step's budget.
+    preflight_budget_s: int = 600
+    step_budget_extra_s: int = 0
+    point_timeout_extra_s: int = 0
 
     @property
     def pixi_env(self) -> str:
@@ -63,10 +68,17 @@ class Platform:
             if "TBD" in str(self.slurm.get("account", "")):
                 errs.append(f"{self.name}: slurm.account is still a placeholder")
         if self.transport == "colab":
-            from bench.colab import GPUS
+            from bench.colab import GPUS, TPUS
 
-            if str(self.colab.get("gpu", "")).upper() not in GPUS:
-                errs.append(f"{self.name}: colab.gpu {self.colab.get('gpu')!r} not in {GPUS}")
+            gpu, tpu = self.colab.get("gpu"), self.colab.get("tpu")
+            if bool(gpu) == bool(tpu):
+                errs.append(f"{self.name}: set exactly one of colab.gpu / colab.tpu")
+            elif gpu and str(gpu).upper() not in GPUS:
+                errs.append(f"{self.name}: colab.gpu {gpu!r} not in {GPUS}")
+            elif tpu and str(tpu).upper() not in TPUS:
+                errs.append(f"{self.name}: colab.tpu {tpu!r} not in {TPUS}")
+            elif tpu and self.backend != "xla":
+                errs.append(f"{self.name}: a colab.tpu platform needs backend: xla")
         if "TBD" in self.remote_root or "TBD" in self.cache_root:
             errs.append(f"{self.name}: remote_root/cache_root still a placeholder")
         return errs

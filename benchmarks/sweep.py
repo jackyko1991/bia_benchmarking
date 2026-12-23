@@ -69,13 +69,17 @@ def _free():
 
 def _term_as_timeout():
     """The runner's `timeout` sends SIGTERM when a step's budget runs out: turn it into a
-    BenchTimeout so the interrupted point is recorded as status=timeout (30 s grace before KILL)."""
+    BenchTimeout so the interrupted point is recorded as status=timeout (30 s grace before KILL).
+    faulthandler runs first, so a step stuck inside a C++ call still shows where it was."""
+    import faulthandler
     import signal
 
     def _h(signum, frame):
         raise dev.BenchTimeout("step budget exhausted (SIGTERM from runner timeout)")
 
+    faulthandler.unregister(signal.SIGTERM)     # device.py's; re-register to chain to _h
     signal.signal(signal.SIGTERM, _h)
+    faulthandler.register(signal.SIGTERM, all_threads=True, chain=True)
 
 
 def run_batch(args):
@@ -87,7 +91,13 @@ def run_batch(args):
     info = dev.device_info()
     log.info(f"{w.name}/{args.mode} on {info['gpu_name']} [{info['backend']} "
              f"{info['runtime_version']}, torch {info['torch_version']}]")
-    w.setup(device, args.mode)
+    try:
+        w.setup(device, args.mode)
+    except Exception as e:  # noqa: BLE001 — e.g. TorchScript/sparse ops on TPU: one row, no crash
+        append_csv([_fail(args, w, info, args.batch_sizes[0], 1, e)], Path(args.output_csv))
+        log.warning(f"  {w.name}/{args.mode} could not be set up on this device "
+                    f"({dev.classify_exc(e)}): {e}")
+        return
 
     total_gb = info["gpu_mem_total_gb"]
     queue = list(args.batch_sizes)

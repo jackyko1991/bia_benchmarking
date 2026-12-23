@@ -84,6 +84,17 @@ torch = "==2.14.1"
 torchvision = "*"
 opencv-python-headless = "<5.1"   # 5.1 ships macOS 15 wheels only; 5.0 has macOS 13+
 
+# Google TPU (XLA), Colab TPU v5e / v6e VMs (x86_64 host). torch_xla only ships for matching
+# torch releases and lags behind, so this env alone uses torch 2.9.0 (newest torch_xla on PyPI);
+# torch_version is recorded with every result.
+[feature.tpu]
+platforms = ["linux-64"]
+system-requirements = { libc = "2.31" }   # libtpu wheels are manylinux_2_31 (Colab: Ubuntu 22.04, glibc 2.35)
+[feature.tpu.pypi-dependencies]
+torch = { version = "==2.9.0", index = "https://download.pytorch.org/whl/cpu" }
+torchvision = { version = "==0.24.0", index = "https://download.pytorch.org/whl/cpu" }
+torch-xla = { version = "==2.9.0", extras = ["tpu"] }
+
 # Snakemake for the plot rule (analysis only, any platform)
 [feature.analysis.pypi-dependencies]
 snakemake = ">=7.32,<8"
@@ -95,6 +106,7 @@ cuda     = { features = ["bench", "cuda"], solve-group = "cuda" }
 cuda13   = { features = ["bench", "cuda13"], solve-group = "cuda13" }
 rocm     = { features = ["bench", "rocm"], solve-group = "rocm" }
 mps      = { features = ["bench", "mps"], solve-group = "mps" }
+tpu      = { features = ["bench", "tpu"], solve-group = "tpu" }
 
 [tasks]
 bench     = { cmd = "python -m bench", description = "multi-platform runner (see bench --help)" }

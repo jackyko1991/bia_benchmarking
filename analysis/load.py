@@ -175,6 +175,9 @@ def normalise(raw: pd.DataFrame, platforms: Optional[Dict[str, Platform]] = None
         log.warning(f"{bad.sum()} rows with unknown status {sorted(set(df.loc[bad, 'status']))} "
                     "→ treated as 'error'")
         df.loc[bad, "status"] = "error"
+    # rows recorded before device.classify_exc knew this message (CUDA kernel launch limit)
+    launch = df["error_msg"].astype(str).str.contains("invalid configuration argument", regex=False)
+    df.loc[launch & (df["status"] == "error"), "status"] = "unsupported_op"
     df["energy_method"] = df["energy_method"].replace("", "none")
     df["mode"] = df["mode"].astype(str).str.strip()
     df["model"] = df["model"].astype(str).str.strip()

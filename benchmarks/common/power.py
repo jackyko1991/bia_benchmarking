@@ -48,7 +48,23 @@ class _AmdSmi:
 
         amdsmi.amdsmi_init()
         self.a = amdsmi
-        self.h = amdsmi.amdsmi_get_processor_handles()[index]
+        self.h = self._handle(index)
+
+    def _handle(self, index: int):
+        """amdsmi may list every GPU of a shared node, not just the one SLURM allocated: match
+        torch's device by PCI address, and refuse to guess (it could be another user's GPU)."""
+        handles = self.a.amdsmi_get_processor_handles()
+        if len(handles) == 1:
+            return handles[0]
+        import torch
+
+        pr = torch.cuda.get_device_properties(index)
+        want = (pr.pci_domain_id, pr.pci_bus_id, pr.pci_device_id)
+        for h in handles:
+            dom, bus, rest = str(self.a.amdsmi_get_gpu_device_bdf(h)).split(":")
+            if (int(dom, 16), int(bus, 16), int(rest.split(".")[0], 16)) == want:
+                return h
+        raise RuntimeError(f"no amdsmi device at PCI {want} among {len(handles)} GPUs")
 
     def energy_j(self) -> Optional[float]:
         try:

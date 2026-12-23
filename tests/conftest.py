@@ -5,6 +5,7 @@ import sys
 from pathlib import Path
 
 os.environ["CUDA_VISIBLE_DEVICES"] = ""
+os.environ["BENCH_BACKEND"] = "cpu"      # in the tpu env, keep torch_xla off for in-process tests
 os.environ.setdefault("PYTORCH_ENABLE_MPS_FALLBACK", "0")
 
 ROOT = Path(__file__).resolve().parents[1]

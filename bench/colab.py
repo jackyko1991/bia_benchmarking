@@ -37,6 +37,7 @@ from typing import Optional
 from bench.platforms import ROOT, Platform
 
 GPUS = ("T4", "L4", "G4", "A100", "H100")
+TPUS = ("V5E1", "V6E1")         # single-chip TPU v5e / v6e (Trillium); need the `tpu` pixi env
 RC_MARK = "__BENCH_RC__="
 CODE_EXCLUDES = (".git", ".pixi", "results", "figures", "slurm_logs", "runs", "__pycache__",
                  ".snakemake", "data/raw", "data/processed", ".pytest_cache")
@@ -114,13 +115,15 @@ class Session:
         c = p.colab or {}
         self.p, self.name, self.keep = p, name, keep
         self.gpu = str(c.get("gpu", "")).upper()
+        self.tpu = str(c.get("tpu", "")).upper()
         self.high_mem = bool(c.get("high_mem", False))
         self.started = False
 
     # lifecycle ---------------------------------------------------------------
     def __enter__(self) -> "Session":
-        args = ["new", "-s", self.name, "--gpu", self.gpu] + (["--high-mem"] if self.high_mem else [])
-        print(f"[colab] starting session {self.name} ({self.gpu}{', high-mem' if self.high_mem else ''})")
+        accel = ["--tpu", self.tpu] if self.tpu else ["--gpu", self.gpu]
+        args = ["new", "-s", self.name, *accel] + (["--high-mem"] if self.high_mem else [])
+        print(f"[colab] starting session {self.name} ({accel[1]}{', high-mem' if self.high_mem else ''})")
         r = _colab(*args, timeout=900)
         if r.returncode != 0:
             raise ColabError(f"colab new failed ({r.returncode}): {(r.stderr or r.stdout).strip()}")
@@ -206,7 +209,7 @@ def run(p: Platform, run_id: str, scripts, remote_root: str, cache_root: str,
         s.upload(tgz, "/content/bia_code.tgz")
         parent = str(Path(remote_root).parent)
         s.sh(f"mkdir -p {shlex.quote(parent)} {shlex.quote(cache_root)} && "
-             f"tar xzf /content/bia_code.tgz -C {shlex.quote(parent)} && nvidia-smi -L")
+             f"tar xzf /content/bia_code.tgz -C {shlex.quote(parent)} && (nvidia-smi -L 2>/dev/null || ls /dev/accel* /dev/vfio 2>/dev/null || true)")
 
         # 2. environment + weights (the VM starts empty every time)
         print(f"[colab] installing pixi env '{env}' (a few minutes)")
