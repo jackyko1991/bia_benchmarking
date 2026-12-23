@@ -27,7 +27,17 @@ class _Nvml:
 
         pynvml.nvmlInit()
         self.nv = pynvml
-        self.h = pynvml.nvmlDeviceGetHandleByIndex(index)
+        self.h = self._handle(index)
+
+    def _handle(self, index: int):
+        """NVML numbers every GPU it can see and ignores CUDA_VISIBLE_DEVICES: with several
+        visible, find torch's device by UUID instead of trusting the index."""
+        if self.nv.nvmlDeviceGetCount() == 1:
+            return self.nv.nvmlDeviceGetHandleByIndex(0)
+        import torch
+
+        uuid = str(torch.cuda.get_device_properties(index).uuid)
+        return self.nv.nvmlDeviceGetHandleByUUID(uuid if uuid.startswith("GPU-") else f"GPU-{uuid}")
 
     def energy_j(self) -> Optional[float]:
         try:

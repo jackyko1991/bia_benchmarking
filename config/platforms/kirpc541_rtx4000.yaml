@@ -15,3 +15,4 @@ env:
   install: pixi
 energy: true
 hardware_notes: "Turing sm_75, 8 GB GDDR6; expect early OOM (Cellpose ViT-H, PlantSeg 3D)."
+ep: {gpu_counts: [1], batch_size: {cellpose: 2, plantseg: 2}, rate: {cellpose: 0.39, plantseg: 1.8}}   # batch and items/s of the best single-GPU point

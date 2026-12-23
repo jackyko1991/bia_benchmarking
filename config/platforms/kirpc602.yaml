@@ -16,3 +16,4 @@ env:
   install: pixi
 energy: true
 hardware_notes: "2x NVIDIA RTX A4500 20 GB (Ampere, GDDR6), x86_64 workstation."
+ep: {gpu_counts: [1, 2], batch_size: {cellpose: 2, plantseg: 4}, rate: {cellpose: 3.1, plantseg: 6.8}}   # batch and items/s of the best single-GPU point

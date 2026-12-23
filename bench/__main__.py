@@ -318,7 +318,7 @@ def main(argv=None):
     for name, fn in (("render", cmd_render), ("cost", cmd_cost), ("run", cmd_run)):
         s = sub.add_parser(name)
         s.add_argument("platform")
-        s.add_argument("--suite", required=True, choices=["preflight", "smoke", "single", "scale"])
+        s.add_argument("--suite", required=True, choices=["preflight", "smoke", "single", "scale", "ep_smoke", "ep"])
         s.add_argument("--models", default="")
         s.add_argument("--one-job", action="store_true", help="single suite: one job for all models")
         s.add_argument("-v", "--verbose", action="store_true")

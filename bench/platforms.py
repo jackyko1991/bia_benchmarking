@@ -44,6 +44,8 @@ class Platform:
     preflight_budget_s: int = 600
     step_budget_extra_s: int = 0
     point_timeout_extra_s: int = 0
+    # suite ep: {gpu_counts: [...], batch_size: {model: n}, rate: {model: items/s on one GPU}}
+    ep: Dict[str, Any] = field(default_factory=dict)
 
     @property
     def pixi_env(self) -> str:

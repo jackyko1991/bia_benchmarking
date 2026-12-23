@@ -38,6 +38,7 @@ class Job:
     preflight_dist: bool = False
     models: List[str] = field(default_factory=list)   # preflight checks only these ([] = all)
     preflight_s: int = PREFLIGHT_BUDGET_S
+    workers: bool = False         # ep: one process per GPU, on as many nodes as needed
 
     @property
     def budget_s(self) -> int:
@@ -57,7 +58,7 @@ def _local_scratch(p: Platform) -> List[str]:
         return []
     return [
         f'if [[ -d {shlex.quote(d)} && -w {shlex.quote(d)} ]]; then',
-        f'  BENCH_LOCAL={shlex.quote(d)}/bia_"${{SLURM_JOB_ID:-$$}}"',
+        f'  BENCH_LOCAL={shlex.quote(d)}/bia_"${{SLURM_JOB_ID:-$$}}_${{EP_RANK:-0}}"',
         '  mkdir -p "$BENCH_LOCAL"/{tmp,miopen}',
         '  cp -a "$BENCH_CACHE_ROOT/miopen/." "$BENCH_LOCAL/miopen/" 2>/dev/null || true',
         '  export TMPDIR="$BENCH_LOCAL/tmp" MIOPEN_USER_DB_PATH="$BENCH_LOCAL/miopen" MIOPEN_CUSTOM_CACHE_DIR="$BENCH_LOCAL/miopen"',
@@ -90,6 +91,26 @@ def _rocm_python_shim(p: Platform) -> List[str]:
         '    ln -s "$CONDA_PREFIX/lib" "$BENCH_LOCAL/py/lib"; export PATH="$BENCH_LOCAL/py/bin:$PATH"',
         '  fi',
         'fi',
+    ]
+
+
+def _ep_launcher(job: Job, script: str, done: str, slurm: bool) -> List[str]:
+    """First pass of an ep script: start itself once per GPU. Every worker then runs the whole
+    script (environment, node-local scratch, model) on its own; nothing is shared but $OUT."""
+    if slurm:
+        # --kill-on-bad-exit=0: a failed worker must not take the others down
+        start = f"  srun --ntasks={job.n_gpus} --cpus-per-task=$SLURM_CPUS_PER_TASK --kill-on-bad-exit=0 bash {shlex.quote(script)} || rc=$?"
+    else:
+        start = (f"  pids=(); for r in $(seq 0 {job.n_gpus - 1}); do EP_LOCAL=$r EP_RANK=$r bash {shlex.quote(script)} & pids+=($!); done"
+                 "\n  for q in \"${pids[@]}\"; do wait \"$q\" || rc=$?; done")
+    return [
+        'if [[ -z "${EP_WORKER:-}" ]]; then',
+        "  export EP_WORKER=1; rc=0",
+        start,
+        f"  touch {shlex.quote(done)}",
+        "  exit $rc",
+        "fi",
+        'export EP_RANK="${EP_RANK:-$SLURM_PROCID}" EP_LOCAL="${EP_LOCAL:-$SLURM_LOCALID}"',
     ]
 
 
@@ -137,8 +158,13 @@ def render(p: Platform, job: Job, run_id: str, remote_root: str, cache_root: str
     if slurm:
         s = p.slurm
         n = job.n_gpus
-        hdr = [f"--job-name=bia_{p.name}_{job.tag}", "--nodes=1", "--ntasks=1",
-               s["gpu_flag"].format(n=n), f"--time={_fmt_time(job.budget_s)}",
+        nodes = -(-n // p.gpus_per_node) if job.workers else 1
+        per_node = -(-n // nodes)
+        # --gres counts GPUs per node, --gpus per job; CPUs and memory are per node / per task
+        gpu_n = per_node if "gres" in s["gpu_flag"] else n
+        tasks = [f"--ntasks={n}", f"--ntasks-per-node={per_node}"] if job.workers else ["--ntasks=1"]
+        hdr = [f"--job-name=bia_{p.name}_{job.tag}", f"--nodes={nodes}", *tasks,
+               s["gpu_flag"].format(n=gpu_n), f"--time={_fmt_time(job.budget_s)}",
                f"--output={remote_root}/slurm_logs/%j_{p.name}_{job.tag}.out",
                f"--error={remote_root}/slurm_logs/%j_{p.name}_{job.tag}.err"]
         if s.get("partition"):
@@ -146,10 +172,10 @@ def render(p: Platform, job: Job, run_id: str, remote_root: str, cache_root: str
         if s.get("account"):
             hdr.append(f"--account={s['account']}")
         if s.get("cpus_per_gpu"):
-            hdr.append(f"--cpus-per-task={int(s['cpus_per_gpu']) * n}")
+            hdr.append(f"--cpus-per-task={int(s['cpus_per_gpu']) * (1 if job.workers else n)}")
         mem = _parse_mem(s.get("mem_per_gpu", "")) if s.get("mem_per_gpu") else None
         if mem:
-            hdr.append(f"--mem={mem * n}M")
+            hdr.append(f"--mem={mem * per_node}M")
         lines += [f"#SBATCH {h}" for h in hdr]
 
     vars_ = {
@@ -158,6 +184,9 @@ def render(p: Platform, job: Job, run_id: str, remote_root: str, cache_root: str
         "BENCH_CACHE_ROOT": cache_root,
         **{k: str(v) for k, v in (p.env.get("vars") or {}).items()},
     }
+    if job.workers:
+        lines += _ep_launcher(job, f"{remote_root}/runs/{p.name}/{run_id}/{job.tag}.sh",
+                              f"{remote_root}/{out_dir}/.done_{job.tag}", slurm)
     lines += [
         "set -euo pipefail",
         "trap 'echo \"[bench] FAILED at line $LINENO: $BASH_COMMAND\" >&2' ERR",
@@ -186,22 +215,27 @@ def render(p: Platform, job: Job, run_id: str, remote_root: str, cache_root: str
         'mkdir -p "$OUT" slurm_logs',
         'echo "[bench] $(date -Is) host=$(hostname) job=${SLURM_JOB_ID:-local} tag=' + job.tag + '"',
         "# queue wait (time-to-solution on shared platforms): submit/start times from SLURM",
-        'if [[ -n "${SLURM_JOB_ID:-}" ]]; then',
+        'if [[ -n "${SLURM_JOB_ID:-}" && "${EP_RANK:-0}" == 0 ]]; then',
         '  [[ -f "$OUT/queue.tsv" ]] || printf "tag\tjob_id\tn_gpus\tsubmit\tstart\tpartition\tnode\n" > "$OUT/queue.tsv"',
         '  printf "%s\t%s\t%s\t%s\n" "' + job.tag + '" "$SLURM_JOB_ID" "' + str(job.n_gpus) + '"'
         ' "$(squeue -j "$SLURM_JOB_ID" -h -o "%V\t%S\t%P\t%N" 2>/dev/null || echo "\t\t\t")" >> "$OUT/queue.tsv" || true',
         "fi",
         "",
         "# ── preflight (fail fast: nothing else runs if this fails) ──",
+        *(['if [[ "${EP_RANK:-0}" == 0 ]]; then   # one worker checks the platform; peers wait at the barrier'] if job.workers else []),
         f"timeout {job.preflight_s} python -m benchmarks.preflight --expect-backend {p.backend}"
         + (f" --models {','.join(job.models)}" if job.models else "")
-        + f" 2>&1 | tee \"$OUT/preflight_{job.tag}.log\"",
+        + f" 2>&1 | tee \"$OUT/preflight_{job.tag}.log\""
+        # release the workers waiting at the barrier: they hold GPUs
+        + (f" || {{ for m in {' '.join(job.models)}; do mkdir -p \"$OUT/$m/ep_n{job.n_gpus}\";"
+           f" touch \"$OUT/$m/ep_n{job.n_gpus}/failed_0\"; done; exit 1; }}" if job.workers else ""),
     ]
     if job.preflight_dist and job.n_gpus > 1:
         lines.append(f"timeout 300 python -m torch.distributed.run --standalone --nproc_per_node={job.n_gpus}"
                      f" -m benchmarks.preflight --expect-backend {p.backend} --dist")
     lines += [
         'python -m benchmarks.common.sysinfo --out "$OUT" >/dev/null',
+        *(["fi"] if job.workers else []),
         "",
         "# ── steps: each bounded by timeout; a failure is recorded and the job moves on ──",
         "step() {",
@@ -209,13 +243,13 @@ def render(p: Platform, job: Job, run_id: str, remote_root: str, cache_root: str
         '  local t0=$SECONDS rc=0',
         '  echo "[bench] step $name (budget ${budget}s)"',
         '  timeout --kill-after=30 "$budget" "$@" || rc=$?',
-        '  printf "%s\\t%s\\t%s\\t%s\\n" "' + job.tag + '" "$name" "$rc" "$((SECONDS - t0))" >> "$OUT/steps.tsv"',
+        '  printf "%s\\t%s\\t%s\\t%s\\n" "' + job.tag + ('_r$EP_RANK' if job.workers else '') + '" "$name" "$rc" "$((SECONDS - t0))" >> "$OUT/steps.tsv"',
         '  if [[ $rc -ne 0 ]]; then echo "[bench] step $name exited $rc (124 = timeout)" >&2; fi',
         "}",
     ]
     for s in job.steps:
         lines.append(f"step {s.name} {s.budget_s} {s.cmd}")
-    lines += ["", f'touch "$OUT/.done_{job.tag}"', 'echo "[bench] done $(date -Is)"', ""]
+    lines += ["", *([] if job.workers else [f'touch "$OUT/.done_{job.tag}"']), 'echo "[bench] done $(date -Is)"', ""]
     return "\n".join(lines)
 
 
@@ -288,6 +322,29 @@ def _build_jobs(p: Platform, cfg: Dict, suite: str, models: List[str], run_id: s
                            f" --output-csv {out}/{m}/gpu_scale_{mode}.csv")
                     steps.append(Step(f"{m}_{mode}_n{n}", cmd, 900 + p.step_budget_extra_s))
             jobs.append(Job(f"scale_n{n}", n, steps, preflight_dist=True, models=list(models)))
+        return jobs
+
+    if suite in ("ep", "ep_smoke"):
+        if not p.ep:
+            raise SystemExit(f"{p.name}: no `ep:` section (gpu_counts, batch_size, rate)")
+        ep, smoke = cfg["ep"], suite == "ep_smoke"
+        counts = p.ep["gpu_counts"][:2] if smoke else p.ep["gpu_counts"]
+        jobs = []
+        for n in counts:
+            steps, wanted = [], [m for m in ep["n_items"] if m in models]
+            for m in wanted:
+                bs = p.ep["batch_size"][m]
+                items = ep["n_items"][m]
+                if smoke:
+                    items = max(2 * bs * n, int(items * ep["smoke_fraction"]))
+                # twice the expected time, plus loading, warmup and the wait for worker 0's preflight
+                budget = int(2 * items / (p.ep["rate"][m] * n)) + 900 + p.preflight_budget_s + p.step_budget_extra_s
+                cmd = (f"python -m benchmarks.sweep --suite ep --model {m} --mode infer --batch-size {bs}"
+                       f" --n-items {items} --shard $EP_RANK --n-shards {n}"
+                       f" --warmup-min {warm['min']} --warmup-max {warm['max']}{energy}"
+                       f" --out-dir {out}/{m}/ep_n{n}")
+                steps.append(Step(f"{m}_ep_n{n}", cmd, budget))
+            jobs.append(Job(f"{suite}_n{n}", n, steps, models=wanted, workers=True))
         return jobs
 
     raise SystemExit(f"unknown suite {suite}")

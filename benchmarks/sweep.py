@@ -206,12 +206,16 @@ def run_scale(args):
 
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--suite", choices=["batch", "scale"], default="batch")
+    p.add_argument("--suite", choices=["batch", "scale", "ep"], default="batch")
     p.add_argument("--model", required=True, choices=sorted(workloads.WORKLOADS))
     p.add_argument("--mode", default="infer", choices=["infer", "train"])
     p.add_argument("--hardware", default="", help="label; defaults to $BENCH_PLATFORM")
     p.add_argument("--batch-sizes", type=lambda s: [int(x) for x in s.split(",")])
-    p.add_argument("--batch-size", type=int, default=0, help="scale suite: global batch size")
+    p.add_argument("--batch-size", type=int, default=0, help="scale suite: global batch size; ep: per worker")
+    p.add_argument("--n-items", type=int, default=0, help="ep suite: dataset size over all shards")
+    p.add_argument("--shard", type=int, default=0)
+    p.add_argument("--n-shards", type=int, default=1)
+    p.add_argument("--out-dir", default="", help="ep suite: shared directory for barrier + results")
     p.add_argument("--n-iters", type=int)
     p.add_argument("--warmup-min", type=int, default=3)
     p.add_argument("--warmup-max", type=int, default=20)
@@ -220,7 +224,7 @@ def main(argv=None):
     p.add_argument("--extend-until-oom", action="store_true",
                    help="after the list, keep doubling the batch until OOM / memory full / time cap")
     p.add_argument("--max-batch", type=int, default=1 << 16)
-    p.add_argument("--output-csv", required=True)
+    p.add_argument("--output-csv", default="")
     args = p.parse_args(argv)
 
     w = workloads.get(args.model)
@@ -229,8 +233,16 @@ def main(argv=None):
     args.batch_sizes = args.batch_sizes or list(w.default_batch_sizes)
     args.n_iters = args.n_iters or w.default_n_iters
 
+    if args.suite == "ep":
+        from benchmarks import ep
+
+        if not (args.out_dir and args.batch_size and args.n_items):
+            p.error("--suite ep needs --out-dir, --batch-size and --n-items")
+        return ep.run(args)
+    if not args.output_csv:
+        p.error("--output-csv is required")
     (run_batch if args.suite == "batch" else run_scale)(args)
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

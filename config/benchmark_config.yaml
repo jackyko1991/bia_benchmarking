@@ -70,3 +70,9 @@ scale:
     plantseg: 10
     microsam2_3d: 10
   warmup_iters: 5                  # fixed: all ranks must run the same number of steps
+
+# Embarrassingly parallel suite: one fixed dataset, split over independent single-GPU workers
+# (synthetic images in memory). GPU counts, batch sizes and rates are per platform (`ep:`).
+ep:
+  n_items: {cellpose: 20000, plantseg: 20000}
+  smoke_fraction: 0.02

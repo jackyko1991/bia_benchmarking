@@ -126,6 +126,11 @@ class Session:
         print(f"[colab] starting session {self.name} ({accel[1]}{', high-mem' if self.high_mem else ''})")
         r = _colab(*args, timeout=900)
         if r.returncode != 0:
+            # the request can still be granted minutes later, as an unnamed machine that is billed
+            ls = _colab("sessions", timeout=60)
+            print(f"[colab] machines on the account now: {(ls.stdout or ls.stderr or '').strip()}\n"
+                  "[colab] CHECK `colab sessions` again in ~10 min; stop a leftover with `colab stop -s ENDPOINT`",
+                  file=sys.stderr)
             raise ColabError(f"colab new failed ({r.returncode}): {(r.stderr or r.stdout).strip()}")
         self.started = True
         return self

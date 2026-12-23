@@ -23,3 +23,4 @@ slurm:
   mem_per_gpu: 64G
 energy: true
 hardware_notes: "Confirm: HBM3e 144 GB, LPDDR5X size, power limit, clocks (vs Isambard-AI)."
+ep: {gpu_counts: [1, 2, 4], batch_size: {cellpose: 8, plantseg: 32}, rate: {cellpose: 7.0, plantseg: 44}}   # batch and items/s of the best single-GPU point

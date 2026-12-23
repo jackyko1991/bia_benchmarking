@@ -23,3 +23,4 @@ slurm:
   mem_per_gpu: ""           # Isambard allocates memory with the GPU
 energy: true
 hardware_notes: "Isambard-AI GH200 variant (expected 96 GB HBM3, 4 per node); confirm vs BMRC 144 GB HBM3e."
+ep: {gpu_counts: [1, 4, 8, 16], batch_size: {cellpose: 8, plantseg: 16}, rate: {cellpose: 6.8, plantseg: 38}}   # batch and items/s of the best single-GPU point
