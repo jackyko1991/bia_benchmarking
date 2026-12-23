@@ -1,0 +1,46 @@
+ WARN Encountered 1 warning while parsing the manifest:
+  ⚠ the `[system-requirements]` table is deprecated in favor of virtual
+  │ packages on `platforms`
+    ╭─[/content/bia_benchmarking/pixi.toml:81:23]
+ 80 │ platforms = ["osx-arm64"]
+ 81 │ system-requirements = { macos = "14.0" }
+    ·                       ─────────┬────────
+    ·                                ╰── declare these on the `platforms` entries instead
+ 82 │ [feature.mps.pypi-dependencies]
+    ╰────
+  help: e.g. platforms = ["linux-64"]
+
+[bench] 2026-12-22T18:01:58+00:00 host=d3a90071ecc4 job=local tag=single_stardist
+preflight: {'backend': 'cuda', 'gpu_name': 'Tesla T4', 'runtime_version': 'cuda-12.6', 'cuda_version': '12.6', 'torch_version': '2.14.1+cu126', 'arch': 'x86_64', 'gpu_mem_total_gb': 15.64, 'mem_metric': 'allocator_peak'}
+PASS  backend                        0.00s  Tesla T4 cuda-12.6
+PASS  op conv2d                      2.46s  6.61 ms  (87x CPU)
+PASS  op conv3d                      1.20s  15.25 ms  (22x CPU)
+PASS  op matmul                      0.59s  5.26 ms  (31x CPU)
+PASS  op matmul_fp16                 0.59s  0.85 ms  (178x CPU)
+PASS  model stardist                 1.59s  256x256
+PREFLIGHT OK
+[bench] step stardist_infer (budget 1500s)
+2026-12-22 18:02:13,259 [INFO] stardist/infer on Tesla T4 [cuda cuda-12.6, torch 2.14.1+cu126]
+2026-12-22 18:02:18,565 [INFO]   batch_size=1: 139.63 img/s  mem=0.08 GB (allocator_peak)  cv=0.079  warmup=4
+2026-12-22 18:02:18,570 [INFO] Results written → results/colab_t4/20261222-172500_single/stardist/batch_scale_infer.csv
+2026-12-22 18:02:21,915 [INFO]   batch_size=2: 138.62 img/s  mem=0.13 GB (allocator_peak)  cv=0.016  warmup=3
+2026-12-22 18:02:21,919 [INFO] Results written → results/colab_t4/20261222-172500_single/stardist/batch_scale_infer.csv
+2026-12-22 18:02:25,720 [INFO]   batch_size=4: 138.93 img/s  mem=0.23 GB (allocator_peak)  cv=0.011  warmup=3
+2026-12-22 18:02:25,725 [INFO] Results written → results/colab_t4/20261222-172500_single/stardist/batch_scale_infer.csv
+2026-12-22 18:02:30,726 [INFO]   batch_size=8: 134.23 img/s  mem=0.43 GB (allocator_peak)  cv=0.006  warmup=4
+2026-12-22 18:02:30,732 [INFO] Results written → results/colab_t4/20261222-172500_single/stardist/batch_scale_infer.csv
+2026-12-22 18:02:37,515 [INFO]   batch_size=16: 147.38 img/s  mem=0.94 GB (allocator_peak)  cv=0.009  warmup=3
+2026-12-22 18:02:37,519 [INFO] Results written → results/colab_t4/20261222-172500_single/stardist/batch_scale_infer.csv
+2026-12-22 18:02:49,615 [INFO]   batch_size=32: 138.68 img/s  mem=1.85 GB (allocator_peak)  cv=0.005  warmup=4
+2026-12-22 18:02:49,620 [INFO] Results written → results/colab_t4/20261222-172500_single/stardist/batch_scale_infer.csv
+2026-12-22 18:03:10,346 [INFO]   batch_size=64: 150.69 img/s  mem=3.67 GB (allocator_peak)  cv=0.002  warmup=3
+2026-12-22 18:03:10,351 [INFO] Results written → results/colab_t4/20261222-172500_single/stardist/batch_scale_infer.csv
+2026-12-22 18:03:45,939 [INFO]   batch_size=128: 155.92 img/s  mem=7.31 GB (allocator_peak)  cv=0.004  warmup=3
+2026-12-22 18:03:45,943 [INFO] Results written → results/colab_t4/20261222-172500_single/stardist/batch_scale_infer.csv
+[W1222 18:04:34.194463261 CUDACachingAllocator.cpp:3934] memory allocation failed with OOM on device 0 while trying to allocate 3630170112 bytes (free: 3174891520, total: 15637086208).
+[W1222 18:04:35.117288049 CUDACachingAllocator.cpp:3934] memory allocation failed with OOM on device 0 while trying to allocate 2147483648 bytes (free: 1023213568, total: 15637086208).
+[W1222 18:04:35.117450106 CUDACachingAllocator.cpp:3934] memory allocation failed with OOM on device 0 while trying to allocate 2147483648 bytes (free: 1023213568, total: 15637086208).
+2026-12-22 18:04:35,104 [WARNING]   batch_size=256: oom – OutOfMemoryError: CUDA out of memory. Tried to allocate 2.00 GiB. GPU 0 has a total capacity of 14.56 GiB of which 975.81 MiB is free. Including non-PyTorch memory, this process has 13.61 GiB memory in use. Of the allocated memory 9.84 GiB is allocated by PyTorch, and 3.64 GiB is reserved by PyTorch
+2026-12-22 18:04:35,108 [INFO] Results written → results/colab_t4/20261222-172500_single/stardist/batch_scale_infer.csv
+2026-12-22 18:04:35,108 [WARNING]   stopping stardist/infer sweep at batch_size=256
+[bench] done 2026-12-22T18:04:36+00:00

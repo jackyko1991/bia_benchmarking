@@ -1,0 +1,46 @@
+ WARN Encountered 1 warning while parsing the manifest:
+  ⚠ the `[system-requirements]` table is deprecated in favor of virtual
+  │ packages on `platforms`
+    ╭─[/content/bia_benchmarking/pixi.toml:81:23]
+ 80 │ platforms = ["osx-arm64"]
+ 81 │ system-requirements = { macos = "14.0" }
+    ·                       ─────────┬────────
+    ·                                ╰── declare these on the `platforms` entries instead
+ 82 │ [feature.mps.pypi-dependencies]
+    ╰────
+  help: e.g. platforms = ["linux-64"]
+
+[bench] 2026-12-22T18:11:38+00:00 host=d3a90071ecc4 job=local tag=single_plantseg
+preflight: {'backend': 'cuda', 'gpu_name': 'Tesla T4', 'runtime_version': 'cuda-12.6', 'cuda_version': '12.6', 'torch_version': '2.14.1+cu126', 'arch': 'x86_64', 'gpu_mem_total_gb': 15.64, 'mem_metric': 'allocator_peak'}
+PASS  backend                        0.00s  Tesla T4 cuda-12.6
+PASS  op conv2d                      1.77s  6.06 ms  (71x CPU)
+PASS  op conv3d                      1.18s  13.05 ms  (25x CPU)
+PASS  op matmul                      0.57s  6.07 ms  (25x CPU)
+PASS  op matmul_fp16                 0.59s  0.97 ms  (162x CPU)
+PASS  model plantseg                 3.77s  64x256x256
+PREFLIGHT OK
+[bench] step plantseg_train (budget 1500s)
+2026-12-22 18:11:53,589 [INFO] plantseg/train on Tesla T4 [cuda cuda-12.6, torch 2.14.1+cu126]
+2026-12-22 18:16:11,018 [INFO]   batch_size=1: 0.36 vol/s  mem=8.81 GB (allocator_peak)  cv=0.006  warmup=3
+2026-12-22 18:16:11,024 [INFO] Results written → results/colab_t4/20261222-172500_single/plantseg/batch_scale_train.csv
+[W1222 18:17:51.532683205 CUDACachingAllocator.cpp:3934] memory allocation failed with OOM on device 0 while trying to allocate 1073741824 bytes (free: 48037888, total: 15637086208).
+[W1222 18:17:51.546214505 CUDACachingAllocator.cpp:3934] memory allocation failed with OOM on device 0 while trying to allocate 1073741824 bytes (free: 192741376, total: 15637086208).
+2026-12-22 18:17:51,505 [WARNING]   batch_size=2: oom – OutOfMemoryError: CUDA out of memory. Tried to allocate 1024.00 MiB. GPU 0 has a total capacity of 14.56 GiB of which 183.81 MiB is free. Including non-PyTorch memory, this process has 14.38 GiB memory in use. Of the allocated memory 14.21 GiB is allocated by PyTorch, and 51.89 MiB is reserved by Py
+2026-12-22 18:17:51,509 [INFO] Results written → results/colab_t4/20261222-172500_single/plantseg/batch_scale_train.csv
+2026-12-22 18:17:51,509 [WARNING]   stopping plantseg/train sweep at batch_size=2
+[bench] step plantseg_infer (budget 1500s)
+2026-12-22 18:17:54,793 [INFO] plantseg/infer on Tesla T4 [cuda cuda-12.6, torch 2.14.1+cu126]
+2026-12-22 18:18:56,273 [INFO]   batch_size=1: 1.19 vol/s  mem=3.05 GB (allocator_peak)  cv=0.003  warmup=3
+2026-12-22 18:18:56,278 [INFO] Results written → results/colab_t4/20261222-172500_single/plantseg/batch_scale_infer.csv
+2026-12-22 18:20:55,469 [INFO]   batch_size=2: 1.23 vol/s  mem=5.92 GB (allocator_peak)  cv=0.002  warmup=3
+2026-12-22 18:20:55,474 [INFO] Results written → results/colab_t4/20261222-172500_single/plantseg/batch_scale_infer.csv
+[W1222 18:24:09.912728805 CUDACachingAllocator.cpp:3934] memory allocation failed with OOM on device 0 while trying to allocate 4294967296 bytes (free: 4055695360, total: 15637086208).
+2026-12-22 18:24:45,517 [INFO]   batch_size=4: 1.23 vol/s  mem=11.68 GB (allocator_peak)  cv=0.002  warmup=3
+2026-12-22 18:24:45,521 [INFO] Results written → results/colab_t4/20261222-172500_single/plantseg/batch_scale_infer.csv
+[W1222 18:28:36.739902475 CUDACachingAllocator.cpp:3934] memory allocation failed with OOM on device 0 while trying to allocate 4294967296 bytes (free: 3453812736, total: 15637086208).
+[W1222 18:29:04.210474506 CUDACachingAllocator.cpp:3934] memory allocation failed with OOM on device 0 while trying to allocate 8589934592 bytes (free: 1306329088, total: 15637086208).
+[W1222 18:29:04.405802182 CUDACachingAllocator.cpp:3934] memory allocation failed with OOM on device 0 while trying to allocate 8589934592 bytes (free: 2380070912, total: 15637086208).
+2026-12-22 18:29:04,364 [WARNING]   batch_size=8: oom – OutOfMemoryError: CUDA out of memory. Tried to allocate 8.00 GiB. GPU 0 has a total capacity of 14.56 GiB of which 2.22 GiB is free. Including non-PyTorch memory, this process has 12.34 GiB memory in use. Of the allocated memory 9.52 GiB is allocated by PyTorch, and 2.70 GiB is reserved by PyTorch b
+2026-12-22 18:29:04,371 [INFO] Results written → results/colab_t4/20261222-172500_single/plantseg/batch_scale_infer.csv
+2026-12-22 18:29:04,371 [WARNING]   stopping plantseg/infer sweep at batch_size=8
+[bench] done 2026-12-22T18:29:05+00:00

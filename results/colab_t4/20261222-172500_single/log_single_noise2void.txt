@@ -1,0 +1,93 @@
+ WARN Encountered 1 warning while parsing the manifest:
+  ⚠ the `[system-requirements]` table is deprecated in favor of virtual
+  │ packages on `platforms`
+    ╭─[/content/bia_benchmarking/pixi.toml:81:23]
+ 80 │ platforms = ["osx-arm64"]
+ 81 │ system-requirements = { macos = "14.0" }
+    ·                       ─────────┬────────
+    ·                                ╰── declare these on the `platforms` entries instead
+ 82 │ [feature.mps.pypi-dependencies]
+    ╰────
+  help: e.g. platforms = ["linux-64"]
+
+[bench] 2026-12-22T18:04:36+00:00 host=d3a90071ecc4 job=local tag=single_noise2void
+preflight: {'backend': 'cuda', 'gpu_name': 'Tesla T4', 'runtime_version': 'cuda-12.6', 'cuda_version': '12.6', 'torch_version': '2.14.1+cu126', 'arch': 'x86_64', 'gpu_mem_total_gb': 15.64, 'mem_metric': 'allocator_peak'}
+PASS  backend                        0.00s  Tesla T4 cuda-12.6
+PASS  op conv2d                      2.38s  6.40 ms  (96x CPU)
+PASS  op conv3d                      1.66s  15.26 ms  (30x CPU)
+PASS  op matmul                      0.68s  6.08 ms  (25x CPU)
+PASS  op matmul_fp16                 0.60s  0.97 ms  (160x CPU)
+PASS  model noise2void               1.48s  64x64
+PREFLIGHT OK
+[bench] step noise2void_train (budget 1500s)
+2026-12-22 18:04:51,791 [INFO] noise2void/train on Tesla T4 [cuda cuda-12.6, torch 2.14.1+cu126]
+2026-12-22 18:04:56,552 [INFO]   batch_size=1: 65.38 img/s  mem=0.16 GB (allocator_peak)  cv=0.081  warmup=4
+2026-12-22 18:04:56,556 [INFO] Results written → results/colab_t4/20261222-172500_single/noise2void/batch_scale_train.csv
+2026-12-22 18:04:59,267 [INFO]   batch_size=2: 166.02 img/s  mem=0.16 GB (allocator_peak)  cv=0.053  warmup=4
+2026-12-22 18:04:59,272 [INFO] Results written → results/colab_t4/20261222-172500_single/noise2void/batch_scale_train.csv
+2026-12-22 18:05:02,003 [INFO]   batch_size=4: 291.16 img/s  mem=0.16 GB (allocator_peak)  cv=0.081  warmup=3
+2026-12-22 18:05:02,007 [INFO] Results written → results/colab_t4/20261222-172500_single/noise2void/batch_scale_train.csv
+2026-12-22 18:05:05,150 [INFO]   batch_size=8: 410.60 img/s  mem=0.21 GB (allocator_peak)  cv=0.090  warmup=5
+2026-12-22 18:05:05,155 [INFO] Results written → results/colab_t4/20261222-172500_single/noise2void/batch_scale_train.csv
+2026-12-22 18:05:09,059 [INFO]   batch_size=16: 491.07 img/s  mem=0.32 GB (allocator_peak)  cv=0.065  warmup=3
+2026-12-22 18:05:09,063 [INFO] Results written → results/colab_t4/20261222-172500_single/noise2void/batch_scale_train.csv
+2026-12-22 18:05:14,081 [INFO]   batch_size=32: 612.70 img/s  mem=0.54 GB (allocator_peak)  cv=0.027  warmup=4
+2026-12-22 18:05:14,086 [INFO] Results written → results/colab_t4/20261222-172500_single/noise2void/batch_scale_train.csv
+2026-12-22 18:05:21,233 [INFO]   batch_size=64: 632.89 img/s  mem=0.98 GB (allocator_peak)  cv=0.012  warmup=3
+2026-12-22 18:05:21,237 [INFO] Results written → results/colab_t4/20261222-172500_single/noise2void/batch_scale_train.csv
+2026-12-22 18:05:33,636 [INFO]   batch_size=128: 619.55 img/s  mem=1.86 GB (allocator_peak)  cv=0.017  warmup=3
+2026-12-22 18:05:33,642 [INFO] Results written → results/colab_t4/20261222-172500_single/noise2void/batch_scale_train.csv
+2026-12-22 18:05:56,701 [INFO]   batch_size=256: 644.43 img/s  mem=3.62 GB (allocator_peak)  cv=0.016  warmup=3
+2026-12-22 18:05:56,705 [INFO] Results written → results/colab_t4/20261222-172500_single/noise2void/batch_scale_train.csv
+2026-12-22 18:05:56,880 [INFO]   extending sweep to batch_size=512 (until OOM)
+2026-12-22 18:06:39,660 [INFO]   batch_size=512: 636.04 img/s  mem=7.14 GB (allocator_peak)  cv=0.023  warmup=3
+2026-12-22 18:06:39,664 [INFO] Results written → results/colab_t4/20261222-172500_single/noise2void/batch_scale_train.csv
+2026-12-22 18:06:39,821 [INFO]   extending sweep to batch_size=1024 (until OOM)
+[W1222 18:07:47.088339191 CUDACachingAllocator.cpp:3934] memory allocation failed with OOM on device 0 while trying to allocate 3625975808 bytes (free: 43843584, total: 15637086208).
+[W1222 18:07:47.747844603 CUDACachingAllocator.cpp:3934] memory allocation failed with OOM on device 0 while trying to allocate 3625975808 bytes (free: 2195521536, total: 15637086208).
+[W1222 18:08:00.333315469 CUDACachingAllocator.cpp:3934] memory allocation failed with OOM on device 0 while trying to allocate 2418016256 bytes (free: 2191327232, total: 15637086208).
+[W1222 18:08:00.806441921 CUDACachingAllocator.cpp:3934] memory allocation failed with OOM on device 0 while trying to allocate 2418016256 bytes (free: 2195521536, total: 15637086208).
+2026-12-22 18:08:31,198 [INFO]   batch_size=1024: 601.62 img/s  mem=12.17 GB (allocator_peak)  cv=0.031  warmup=5
+2026-12-22 18:08:31,203 [INFO] Results written → results/colab_t4/20261222-172500_single/noise2void/batch_scale_train.csv
+2026-12-22 18:08:31,372 [INFO]   extending sweep to batch_size=2048 (until OOM)
+[W1222 18:08:57.185510148 CUDACachingAllocator.cpp:3934] memory allocation failed with OOM on device 0 while trying to allocate 536870912 bytes (free: 106758144, total: 15637086208).
+[W1222 18:08:57.185648628 CUDACachingAllocator.cpp:3934] memory allocation failed with OOM on device 0 while trying to allocate 536870912 bytes (free: 106758144, total: 15637086208).
+2026-12-22 18:08:57,140 [WARNING]   batch_size=2048: oom – OutOfMemoryError: CUDA out of memory. Tried to allocate 512.00 MiB. GPU 0 has a total capacity of 14.56 GiB of which 101.81 MiB is free. Including non-PyTorch memory, this process has 14.46 GiB memory in use. Of the allocated memory 13.59 GiB is allocated by PyTorch, and 769.08 MiB is reserved by Py
+2026-12-22 18:08:57,144 [INFO] Results written → results/colab_t4/20261222-172500_single/noise2void/batch_scale_train.csv
+2026-12-22 18:08:57,144 [WARNING]   stopping noise2void/train sweep at batch_size=2048
+[bench] step noise2void_infer (budget 1500s)
+2026-12-22 18:09:00,259 [INFO] noise2void/infer on Tesla T4 [cuda cuda-12.6, torch 2.14.1+cu126]
+2026-12-22 18:09:04,162 [INFO]   batch_size=1: 376.37 img/s  mem=0.06 GB (allocator_peak)  cv=0.050  warmup=4
+2026-12-22 18:09:04,166 [INFO] Results written → results/colab_t4/20261222-172500_single/noise2void/batch_scale_infer.csv
+2026-12-22 18:09:06,487 [INFO]   batch_size=2: 748.23 img/s  mem=0.06 GB (allocator_peak)  cv=0.057  warmup=8
+2026-12-22 18:09:06,493 [INFO] Results written → results/colab_t4/20261222-172500_single/noise2void/batch_scale_infer.csv
+2026-12-22 18:09:08,886 [INFO]   batch_size=4: 1159.49 img/s  mem=0.05 GB (allocator_peak)  cv=0.037  warmup=5
+2026-12-22 18:09:08,890 [INFO] Results written → results/colab_t4/20261222-172500_single/noise2void/batch_scale_infer.csv
+2026-12-22 18:09:11,288 [INFO]   batch_size=8: 1957.28 img/s  mem=0.06 GB (allocator_peak)  cv=0.021  warmup=4
+2026-12-22 18:09:11,292 [INFO] Results written → results/colab_t4/20261222-172500_single/noise2void/batch_scale_infer.csv
+2026-12-22 18:09:13,828 [INFO]   batch_size=16: 2304.40 img/s  mem=0.08 GB (allocator_peak)  cv=0.025  warmup=4
+2026-12-22 18:09:13,832 [INFO] Results written → results/colab_t4/20261222-172500_single/noise2void/batch_scale_infer.csv
+2026-12-22 18:09:16,639 [INFO]   batch_size=32: 2463.98 img/s  mem=0.15 GB (allocator_peak)  cv=0.008  warmup=4
+2026-12-22 18:09:16,643 [INFO] Results written → results/colab_t4/20261222-172500_single/noise2void/batch_scale_infer.csv
+2026-12-22 18:09:19,974 [INFO]   batch_size=64: 2453.69 img/s  mem=0.26 GB (allocator_peak)  cv=0.012  warmup=4
+2026-12-22 18:09:19,978 [INFO] Results written → results/colab_t4/20261222-172500_single/noise2void/batch_scale_infer.csv
+2026-12-22 18:09:24,459 [INFO]   batch_size=128: 2603.55 img/s  mem=0.49 GB (allocator_peak)  cv=0.012  warmup=3
+2026-12-22 18:09:24,463 [INFO] Results written → results/colab_t4/20261222-172500_single/noise2void/batch_scale_infer.csv
+2026-12-22 18:09:30,995 [INFO]   batch_size=256: 2529.90 img/s  mem=0.94 GB (allocator_peak)  cv=0.004  warmup=3
+2026-12-22 18:09:30,999 [INFO] Results written → results/colab_t4/20261222-172500_single/noise2void/batch_scale_infer.csv
+2026-12-22 18:09:31,137 [INFO]   extending sweep to batch_size=512 (until OOM)
+2026-12-22 18:09:42,345 [INFO]   batch_size=512: 2537.95 img/s  mem=1.85 GB (allocator_peak)  cv=0.005  warmup=3
+2026-12-22 18:09:42,350 [INFO] Results written → results/colab_t4/20261222-172500_single/noise2void/batch_scale_infer.csv
+2026-12-22 18:09:42,491 [INFO]   extending sweep to batch_size=1024 (until OOM)
+2026-12-22 18:10:03,093 [INFO]   batch_size=1024: 2521.80 img/s  mem=3.67 GB (allocator_peak)  cv=0.005  warmup=3
+2026-12-22 18:10:03,097 [INFO] Results written → results/colab_t4/20261222-172500_single/noise2void/batch_scale_infer.csv
+2026-12-22 18:10:03,241 [INFO]   extending sweep to batch_size=2048 (until OOM)
+2026-12-22 18:10:42,869 [INFO]   batch_size=2048: 2483.16 img/s  mem=7.31 GB (allocator_peak)  cv=0.004  warmup=3
+2026-12-22 18:10:42,873 [INFO] Results written → results/colab_t4/20261222-172500_single/noise2void/batch_scale_infer.csv
+2026-12-22 18:10:43,021 [INFO]   extending sweep to batch_size=4096 (until OOM)
+[W1222 18:11:36.805229881 CUDACachingAllocator.cpp:3934] memory allocation failed with OOM on device 0 while trying to allocate 2147483648 bytes (free: 2099052544, total: 15637086208).
+[W1222 18:11:36.805598756 CUDACachingAllocator.cpp:3934] memory allocation failed with OOM on device 0 while trying to allocate 2147483648 bytes (free: 2099052544, total: 15637086208).
+2026-12-22 18:11:36,754 [WARNING]   batch_size=4096: oom – OutOfMemoryError: CUDA out of memory. Tried to allocate 2.00 GiB. GPU 0 has a total capacity of 14.56 GiB of which 1.95 GiB is free. Including non-PyTorch memory, this process has 12.61 GiB memory in use. Of the allocated memory 9.84 GiB is allocated by PyTorch, and 2.64 GiB is reserved by PyTorch b
+2026-12-22 18:11:36,761 [INFO] Results written → results/colab_t4/20261222-172500_single/noise2void/batch_scale_infer.csv
+2026-12-22 18:11:36,762 [WARNING]   stopping noise2void/infer sweep at batch_size=4096
+[bench] done 2026-12-22T18:11:37+00:00

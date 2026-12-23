@@ -1,0 +1,48 @@
+ WARN Encountered 1 warning while parsing the manifest:
+  ⚠ the `[system-requirements]` table is deprecated in favor of virtual
+  │ packages on `platforms`
+    ╭─[/content/bia_benchmarking/pixi.toml:81:23]
+ 80 │ platforms = ["osx-arm64"]
+ 81 │ system-requirements = { macos = "14.0" }
+    ·                       ─────────┬────────
+    ·                                ╰── declare these on the `platforms` entries instead
+ 82 │ [feature.mps.pypi-dependencies]
+    ╰────
+  help: e.g. platforms = ["linux-64"]
+
+[bench] 2026-12-22T18:32:46+00:00 host=d3a90071ecc4 job=local tag=single_instanseg
+preflight: {'backend': 'cuda', 'gpu_name': 'Tesla T4', 'runtime_version': 'cuda-12.6', 'cuda_version': '12.6', 'torch_version': '2.14.1+cu126', 'arch': 'x86_64', 'gpu_mem_total_gb': 15.64, 'mem_metric': 'allocator_peak'}
+PASS  backend                        0.00s  Tesla T4 cuda-12.6
+PASS  op conv2d                      2.29s  5.76 ms  (92x CPU)
+PASS  op conv3d                      1.14s  15.24 ms  (20x CPU)
+PASS  op matmul                      0.56s  5.91 ms  (25x CPU)
+PASS  op matmul_fp16                 0.58s  0.95 ms  (148x CPU)
+/content/bia_benchmarking/.pixi/envs/cuda/lib/python3.11/site-packages/torch/jit/_serialization.py:176: FutureWarning: `torch.jit.load` is deprecated. Please switch to `torch.export`.
+  warnings.warn(
+PASS  model instanseg                2.68s  512x512
+PREFLIGHT OK
+[bench] step instanseg_infer (budget 1500s)
+2026-12-22 18:33:01,679 [INFO] instanseg/infer on Tesla T4 [cuda cuda-12.6, torch 2.14.1+cu126]
+/content/bia_benchmarking/.pixi/envs/cuda/lib/python3.11/site-packages/torch/jit/_serialization.py:176: FutureWarning: `torch.jit.load` is deprecated. Please switch to `torch.export`.
+  warnings.warn(
+2026-12-22 18:33:11,845 [INFO]   batch_size=1: 10.21 img/s  mem=0.17 GB (allocator_peak)  cv=0.039  warmup=5
+2026-12-22 18:33:11,850 [INFO] Results written → results/colab_t4/20261222-172500_single/instanseg/batch_scale_infer.csv
+2026-12-22 18:33:21,245 [INFO]   batch_size=2: 10.04 img/s  mem=0.32 GB (allocator_peak)  cv=0.062  warmup=5
+2026-12-22 18:33:21,249 [INFO] Results written → results/colab_t4/20261222-172500_single/instanseg/batch_scale_infer.csv
+2026-12-22 18:33:32,742 [INFO]   batch_size=4: 9.26 img/s  mem=0.61 GB (allocator_peak)  cv=0.051  warmup=4
+2026-12-22 18:33:32,747 [INFO] Results written → results/colab_t4/20261222-172500_single/instanseg/batch_scale_infer.csv
+2026-12-22 18:33:47,616 [INFO]   batch_size=8: 9.74 img/s  mem=1.19 GB (allocator_peak)  cv=0.043  warmup=4
+2026-12-22 18:33:47,620 [INFO] Results written → results/colab_t4/20261222-172500_single/instanseg/batch_scale_infer.csv
+2026-12-22 18:34:12,607 [INFO]   batch_size=16: 10.38 img/s  mem=2.34 GB (allocator_peak)  cv=0.053  warmup=3
+2026-12-22 18:34:12,612 [INFO] Results written → results/colab_t4/20261222-172500_single/instanseg/batch_scale_infer.csv
+2026-12-22 18:35:00,240 [INFO]   batch_size=32: 10.10 img/s  mem=4.66 GB (allocator_peak)  cv=0.047  warmup=3
+2026-12-22 18:35:00,245 [INFO] Results written → results/colab_t4/20261222-172500_single/instanseg/batch_scale_infer.csv
+2026-12-22 18:36:38,061 [INFO]   batch_size=64: 9.92 img/s  mem=9.29 GB (allocator_peak)  cv=0.043  warmup=3
+2026-12-22 18:36:38,066 [INFO] Results written → results/colab_t4/20261222-172500_single/instanseg/batch_scale_infer.csv
+[W1222 18:36:53.656050008 CUDACachingAllocator.cpp:3934] memory allocation failed with OOM on device 0 while trying to allocate 4294967296 bytes (free: 2688352256, total: 15637086208).
+[W1222 18:36:56.379542215 CUDACachingAllocator.cpp:3934] memory allocation failed with OOM on device 0 while trying to allocate 8589934592 bytes (free: 1748828160, total: 15637086208).
+[W1222 18:36:58.674436494 CUDACachingAllocator.cpp:3934] memory allocation failed with OOM on device 0 while trying to allocate 8589934592 bytes (free: 6045892608, total: 15637086208).
+2026-12-22 18:36:58,670 [WARNING]   batch_size=128: oom – RuntimeError: The following operation failed in the TorchScript interpreter. Traceback of TorchScript, serialized code (most recent call last):   File "code/__torch__/instanseg/utils/loss/instanseg_loss/___torch_mangle_1192.py", line 133, in forward     with _32:       fcn = self.fcn       x_full = 
+2026-12-22 18:36:58,675 [INFO] Results written → results/colab_t4/20261222-172500_single/instanseg/batch_scale_infer.csv
+2026-12-22 18:36:58,675 [WARNING]   stopping instanseg/infer sweep at batch_size=128
+[bench] done 2026-12-22T18:36:59+00:00

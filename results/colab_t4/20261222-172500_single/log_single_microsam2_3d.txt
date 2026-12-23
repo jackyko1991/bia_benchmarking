@@ -1,0 +1,33 @@
+ WARN Encountered 1 warning while parsing the manifest:
+  ⚠ the `[system-requirements]` table is deprecated in favor of virtual
+  │ packages on `platforms`
+    ╭─[/content/bia_benchmarking/pixi.toml:81:23]
+ 80 │ platforms = ["osx-arm64"]
+ 81 │ system-requirements = { macos = "14.0" }
+    ·                       ─────────┬────────
+    ·                                ╰── declare these on the `platforms` entries instead
+ 82 │ [feature.mps.pypi-dependencies]
+    ╰────
+  help: e.g. platforms = ["linux-64"]
+
+[bench] 2026-12-22T18:31:57+00:00 host=d3a90071ecc4 job=local tag=single_microsam2_3d
+preflight: {'backend': 'cuda', 'gpu_name': 'Tesla T4', 'runtime_version': 'cuda-12.6', 'cuda_version': '12.6', 'torch_version': '2.14.1+cu126', 'arch': 'x86_64', 'gpu_mem_total_gb': 15.64, 'mem_metric': 'allocator_peak'}
+PASS  backend                        0.00s  Tesla T4 cuda-12.6
+PASS  op conv2d                      1.72s  5.12 ms  (83x CPU)
+PASS  op conv3d                      1.14s  11.74 ms  (27x CPU)
+PASS  op matmul                      0.57s  6.06 ms  (25x CPU)
+PASS  op matmul_fp16                 0.57s  0.97 ms  (148x CPU)
+[W1222 18:32:16.575203701 CUDACachingAllocator.cpp:3934] memory allocation failed with OOM on device 0 while trying to allocate 8589934592 bytes (free: 3957129216, total: 15637086208).
+[W1222 18:32:16.772536297 CUDACachingAllocator.cpp:3934] memory allocation failed with OOM on device 0 while trying to allocate 4294967296 bytes (free: 1262288896, total: 15637086208).
+[W1222 18:32:16.930917586 CUDACachingAllocator.cpp:3934] memory allocation failed with OOM on device 0 while trying to allocate 4294967296 bytes (free: 3409772544, total: 15637086208).
+PASS  model microsam2_3d            13.10s  OOM at batch 1 (does not fit this device; recorded by the sweep)
+PREFLIGHT OK
+[bench] step microsam2_3d_infer (budget 1500s)
+2026-12-22 18:32:24,566 [INFO] microsam2_3d/infer on Tesla T4 [cuda cuda-12.6, torch 2.14.1+cu126]
+[W1222 18:32:43.518476878 CUDACachingAllocator.cpp:3934] memory allocation failed with OOM on device 0 while trying to allocate 4294967296 bytes (free: 1190985728, total: 15637086208).
+[W1222 18:32:43.707351370 CUDACachingAllocator.cpp:3934] memory allocation failed with OOM on device 0 while trying to allocate 2147483648 bytes (free: 117243904, total: 15637086208).
+[W1222 18:32:43.707471841 CUDACachingAllocator.cpp:3934] memory allocation failed with OOM on device 0 while trying to allocate 2147483648 bytes (free: 117243904, total: 15637086208).
+2026-12-22 18:32:43,677 [WARNING]   batch_size=1: oom – OutOfMemoryError: CUDA out of memory. Tried to allocate 2.00 GiB. GPU 0 has a total capacity of 14.56 GiB of which 111.81 MiB is free. Including non-PyTorch memory, this process has 14.45 GiB memory in use. Of the allocated memory 14.25 GiB is allocated by PyTorch, and 76.01 MiB is reserved by PyTor
+2026-12-22 18:32:43,682 [INFO] Results written → results/colab_t4/20261222-172500_single/microsam2_3d/batch_scale_infer.csv
+2026-12-22 18:32:43,682 [WARNING]   stopping microsam2_3d/infer sweep at batch_size=1
+[bench] done 2026-12-22T18:32:45+00:00

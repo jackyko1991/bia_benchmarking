@@ -1,0 +1,339 @@
+ WARN Encountered 1 warning while parsing the manifest:
+  ⚠ the `[system-requirements]` table is deprecated in favor of virtual
+  │ packages on `platforms`
+    ╭─[/content/bia_benchmarking/pixi.toml:81:23]
+ 80 │ platforms = ["osx-arm64"]
+ 81 │ system-requirements = { macos = "14.0" }
+    ·                       ─────────┬────────
+    ·                                ╰── declare these on the `platforms` entries instead
+ 82 │ [feature.mps.pypi-dependencies]
+    ╰────
+  help: e.g. platforms = ["linux-64"]
+
+[bench] 2026-12-22T17:48:06+00:00 host=d3a90071ecc4 job=local tag=single_cellpose
+preflight: {'backend': 'cuda', 'gpu_name': 'Tesla T4', 'runtime_version': 'cuda-12.6', 'cuda_version': '12.6', 'torch_version': '2.14.1+cu126', 'arch': 'x86_64', 'gpu_mem_total_gb': 15.64, 'mem_metric': 'allocator_peak'}
+PASS  backend                        0.00s  Tesla T4 cuda-12.6
+PASS  op conv2d                      2.05s  4.91 ms  (93x CPU)
+PASS  op conv3d                      1.68s  15.25 ms  (30x CPU)
+PASS  op matmul                      0.84s  5.63 ms  (36x CPU)
+PASS  op matmul_fp16                 0.84s  0.98 ms  (213x CPU)
+/content/bia_benchmarking/.pixi/envs/cuda/lib/python3.11/site-packages/cellpose/dynamics.py:524: UserWarning: Sparse invariant checks are implicitly disabled. Memory errors (e.g. SEGFAULT) will occur when operating on a sparse tensor which violates the invariants, but checks incur performance overhead. To silence this warning, explicitly opt in or out. See `torch.sparse.check_sparse_tensor_invariants.__doc__` for guidance.  (Triggered internally at /__w/pytorch/pytorch/aten/src/ATen/Context.cpp:848.)
+  coo = torch.sparse_coo_tensor(pt, torch.ones(pt.shape[1], device=pt.device, dtype=torch.int),
+PASS  model cellpose                10.00s  512x512
+PREFLIGHT OK
+[bench] step cellpose_infer (budget 1500s)
+2026-12-22 17:48:31,597 [INFO] cellpose/infer on Tesla T4 [cuda cuda-12.6, torch 2.14.1+cu126]
+2026-12-22 17:48:36,954 [INFO] >>>> loading model /content/bia_cache/cellpose/cpsam
+/content/bia_benchmarking/.pixi/envs/cuda/lib/python3.11/site-packages/cellpose/dynamics.py:524: UserWarning: Sparse invariant checks are implicitly disabled. Memory errors (e.g. SEGFAULT) will occur when operating on a sparse tensor which violates the invariants, but checks incur performance overhead. To silence this warning, explicitly opt in or out. See `torch.sparse.check_sparse_tensor_invariants.__doc__` for guidance.  (Triggered internally at /__w/pytorch/pytorch/aten/src/ATen/Context.cpp:848.)
+  coo = torch.sparse_coo_tensor(pt, torch.ones(pt.shape[1], device=pt.device, dtype=torch.int),
+2026-12-22 17:49:21,426 [INFO]   batch_size=1: 0.32 img/s  mem=1.70 GB (allocator_peak)  cv=0.018  warmup=3
+2026-12-22 17:49:21,431 [INFO] Results written → results/colab_t4/20261222-172500_single/cellpose/batch_scale_infer.csv
+2026-12-22 17:49:21,971 [WARNING] normalize_params['norm3D'] is True but do_3D is False and stitch_threshold=0, so setting to False
+2026-12-22 17:49:22,031 [INFO] 0%|          | 0/1 [00:00<?, ?it/s]
+2026-12-22 17:49:28,314 [INFO] 100%|##########| 1/1 [00:06<00:00,  6.28s/it]
+2026-12-22 17:49:28,316 [INFO] network run in 6.29s
+2026-12-22 17:49:28,316 [INFO] 0%|          | 0/2 [00:00<?, ?it/s]
+2026-12-22 17:49:28,505 [INFO] 100%|##########| 2/2 [00:00<00:00, 10.61it/s]
+2026-12-22 17:49:28,505 [WARNING] 3D stack used, but stitch_threshold=0 and do_3D=False, so masks are made per plane only
+2026-12-22 17:49:28,505 [INFO] masks created in 0.19s
+2026-12-22 17:49:28,585 [INFO] 0%|          | 0/1 [00:00<?, ?it/s]
+2026-12-22 17:49:35,014 [INFO] 100%|##########| 1/1 [00:06<00:00,  6.43s/it]
+2026-12-22 17:49:35,017 [INFO] network run in 6.43s
+2026-12-22 17:49:35,017 [INFO] 0%|          | 0/2 [00:00<?, ?it/s]
+2026-12-22 17:49:35,297 [INFO] 100%|##########| 2/2 [00:00<00:00,  7.15it/s]
+2026-12-22 17:49:35,297 [WARNING] 3D stack used, but stitch_threshold=0 and do_3D=False, so masks are made per plane only
+2026-12-22 17:49:35,297 [INFO] masks created in 0.28s
+2026-12-22 17:49:35,400 [INFO] 0%|          | 0/1 [00:00<?, ?it/s]
+2026-12-22 17:49:41,891 [INFO] 100%|##########| 1/1 [00:06<00:00,  6.49s/it]
+2026-12-22 17:49:41,893 [INFO] network run in 6.49s
+2026-12-22 17:49:41,893 [INFO] 0%|          | 0/2 [00:00<?, ?it/s]
+2026-12-22 17:49:42,088 [INFO] 100%|##########| 2/2 [00:00<00:00, 10.28it/s]
+2026-12-22 17:49:42,088 [WARNING] 3D stack used, but stitch_threshold=0 and do_3D=False, so masks are made per plane only
+2026-12-22 17:49:42,088 [INFO] masks created in 0.20s
+2026-12-22 17:49:42,166 [INFO] 0%|          | 0/1 [00:00<?, ?it/s]
+2026-12-22 17:49:48,812 [INFO] 100%|##########| 1/1 [00:06<00:00,  6.65s/it]
+2026-12-22 17:49:48,816 [INFO] network run in 6.65s
+2026-12-22 17:49:48,817 [INFO] 0%|          | 0/2 [00:00<?, ?it/s]
+2026-12-22 17:49:49,030 [INFO] 100%|##########| 2/2 [00:00<00:00,  9.41it/s]
+2026-12-22 17:49:49,030 [WARNING] 3D stack used, but stitch_threshold=0 and do_3D=False, so masks are made per plane only
+2026-12-22 17:49:49,030 [INFO] masks created in 0.21s
+2026-12-22 17:49:49,104 [INFO] 0%|          | 0/1 [00:00<?, ?it/s]
+2026-12-22 17:49:55,887 [INFO] 100%|##########| 1/1 [00:06<00:00,  6.78s/it]
+2026-12-22 17:49:55,889 [INFO] network run in 6.78s
+2026-12-22 17:49:55,889 [INFO] 0%|          | 0/2 [00:00<?, ?it/s]
+2026-12-22 17:49:56,083 [INFO] 100%|##########| 2/2 [00:00<00:00, 10.33it/s]
+2026-12-22 17:49:56,083 [WARNING] 3D stack used, but stitch_threshold=0 and do_3D=False, so masks are made per plane only
+2026-12-22 17:49:56,083 [INFO] masks created in 0.19s
+2026-12-22 17:49:56,160 [INFO] 0%|          | 0/1 [00:00<?, ?it/s]
+2026-12-22 17:50:03,121 [INFO] 100%|##########| 1/1 [00:06<00:00,  6.96s/it]
+2026-12-22 17:50:03,122 [INFO] network run in 6.96s
+2026-12-22 17:50:03,123 [INFO] 0%|          | 0/2 [00:00<?, ?it/s]
+2026-12-22 17:50:03,308 [INFO] 100%|##########| 2/2 [00:00<00:00, 10.79it/s]
+2026-12-22 17:50:03,308 [WARNING] 3D stack used, but stitch_threshold=0 and do_3D=False, so masks are made per plane only
+2026-12-22 17:50:03,308 [INFO] masks created in 0.19s
+2026-12-22 17:50:03,383 [INFO] 0%|          | 0/1 [00:00<?, ?it/s]
+2026-12-22 17:50:10,557 [INFO] 100%|##########| 1/1 [00:07<00:00,  7.17s/it]
+2026-12-22 17:50:10,559 [INFO] network run in 7.18s
+2026-12-22 17:50:10,559 [INFO] 0%|          | 0/2 [00:00<?, ?it/s]
+2026-12-22 17:50:10,746 [INFO] 100%|##########| 2/2 [00:00<00:00, 10.73it/s]
+2026-12-22 17:50:10,746 [WARNING] 3D stack used, but stitch_threshold=0 and do_3D=False, so masks are made per plane only
+2026-12-22 17:50:10,746 [INFO] masks created in 0.19s
+2026-12-22 17:50:10,828 [INFO] 0%|          | 0/1 [00:00<?, ?it/s]
+2026-12-22 17:50:18,185 [INFO] 100%|##########| 1/1 [00:07<00:00,  7.36s/it]
+2026-12-22 17:50:18,187 [INFO] network run in 7.36s
+2026-12-22 17:50:18,187 [INFO] 0%|          | 0/2 [00:00<?, ?it/s]
+2026-12-22 17:50:18,388 [INFO] 100%|##########| 2/2 [00:00<00:00,  9.97it/s]
+2026-12-22 17:50:18,388 [WARNING] 3D stack used, but stitch_threshold=0 and do_3D=False, so masks are made per plane only
+2026-12-22 17:50:18,388 [INFO] masks created in 0.20s
+2026-12-22 17:50:18,472 [INFO] 0%|          | 0/1 [00:00<?, ?it/s]
+2026-12-22 17:50:26,106 [INFO] 100%|##########| 1/1 [00:07<00:00,  7.63s/it]
+2026-12-22 17:50:26,110 [INFO] network run in 7.64s
+2026-12-22 17:50:26,111 [INFO] 0%|          | 0/2 [00:00<?, ?it/s]
+2026-12-22 17:50:26,364 [INFO] 100%|##########| 2/2 [00:00<00:00,  7.89it/s]
+2026-12-22 17:50:26,364 [WARNING] 3D stack used, but stitch_threshold=0 and do_3D=False, so masks are made per plane only
+2026-12-22 17:50:26,364 [INFO] masks created in 0.25s
+2026-12-22 17:50:26,465 [INFO] 0%|          | 0/1 [00:00<?, ?it/s]
+2026-12-22 17:50:34,275 [INFO] 100%|##########| 1/1 [00:07<00:00,  7.81s/it]
+2026-12-22 17:50:34,276 [INFO] network run in 7.81s
+2026-12-22 17:50:34,277 [INFO] 0%|          | 0/2 [00:00<?, ?it/s]
+2026-12-22 17:50:34,450 [INFO] 100%|##########| 2/2 [00:00<00:00, 11.56it/s]
+2026-12-22 17:50:34,450 [WARNING] 3D stack used, but stitch_threshold=0 and do_3D=False, so masks are made per plane only
+2026-12-22 17:50:34,450 [INFO] masks created in 0.17s
+2026-12-22 17:50:34,529 [INFO] 0%|          | 0/1 [00:00<?, ?it/s]
+2026-12-22 17:50:42,261 [INFO] 100%|##########| 1/1 [00:07<00:00,  7.73s/it]
+2026-12-22 17:50:42,263 [INFO] network run in 7.73s
+2026-12-22 17:50:42,263 [INFO] 0%|          | 0/2 [00:00<?, ?it/s]
+2026-12-22 17:50:42,454 [INFO] 100%|##########| 2/2 [00:00<00:00, 10.49it/s]
+2026-12-22 17:50:42,454 [WARNING] 3D stack used, but stitch_threshold=0 and do_3D=False, so masks are made per plane only
+2026-12-22 17:50:42,454 [INFO] masks created in 0.19s
+2026-12-22 17:50:42,543 [INFO] 0%|          | 0/1 [00:00<?, ?it/s]
+2026-12-22 17:50:50,064 [INFO] 100%|##########| 1/1 [00:07<00:00,  7.52s/it]
+2026-12-22 17:50:50,065 [INFO] network run in 7.52s
+2026-12-22 17:50:50,066 [INFO] 0%|          | 0/2 [00:00<?, ?it/s]
+2026-12-22 17:50:50,253 [INFO] 100%|##########| 2/2 [00:00<00:00, 10.69it/s]
+2026-12-22 17:50:50,253 [WARNING] 3D stack used, but stitch_threshold=0 and do_3D=False, so masks are made per plane only
+2026-12-22 17:50:50,253 [INFO] masks created in 0.19s
+2026-12-22 17:50:50,334 [INFO] 0%|          | 0/1 [00:00<?, ?it/s]
+2026-12-22 17:50:57,691 [INFO] 100%|##########| 1/1 [00:07<00:00,  7.36s/it]
+2026-12-22 17:50:57,692 [INFO] network run in 7.36s
+2026-12-22 17:50:57,693 [INFO] 0%|          | 0/2 [00:00<?, ?it/s]
+2026-12-22 17:50:57,880 [INFO] 100%|##########| 2/2 [00:00<00:00, 10.71it/s]
+2026-12-22 17:50:57,880 [WARNING] 3D stack used, but stitch_threshold=0 and do_3D=False, so masks are made per plane only
+2026-12-22 17:50:57,880 [INFO] masks created in 0.19s
+2026-12-22 17:50:57,970 [INFO] 0%|          | 0/1 [00:00<?, ?it/s]
+2026-12-22 17:51:05,247 [INFO] 100%|##########| 1/1 [00:07<00:00,  7.28s/it]
+2026-12-22 17:51:05,249 [INFO] network run in 7.28s
+2026-12-22 17:51:05,249 [INFO] 0%|          | 0/2 [00:00<?, ?it/s]
+2026-12-22 17:51:05,448 [INFO] 100%|##########| 2/2 [00:00<00:00, 10.06it/s]
+2026-12-22 17:51:05,448 [WARNING] 3D stack used, but stitch_threshold=0 and do_3D=False, so masks are made per plane only
+2026-12-22 17:51:05,448 [INFO] masks created in 0.20s
+2026-12-22 17:51:05,472 [INFO]   batch_size=2: 0.26 img/s  mem=2.78 GB (allocator_peak)  cv=0.053  warmup=3
+2026-12-22 17:51:05,476 [INFO] Results written → results/colab_t4/20261222-172500_single/cellpose/batch_scale_infer.csv
+2026-12-22 17:51:06,627 [INFO] 0%|          | 0/1 [00:00<?, ?it/s]
+2026-12-22 17:51:21,033 [INFO] 100%|##########| 1/1 [00:14<00:00, 14.41s/it]
+2026-12-22 17:51:21,036 [INFO] network run in 14.41s
+2026-12-22 17:51:21,037 [INFO] 0%|          | 0/4 [00:00<?, ?it/s]
+2026-12-22 17:51:21,551 [INFO] 100%|##########| 4/4 [00:00<00:00,  7.78it/s]
+2026-12-22 17:51:21,551 [WARNING] 3D stack used, but stitch_threshold=0 and do_3D=False, so masks are made per plane only
+2026-12-22 17:51:21,551 [INFO] masks created in 0.52s
+2026-12-22 17:51:21,762 [INFO] 0%|          | 0/1 [00:00<?, ?it/s]
+2026-12-22 17:51:36,328 [INFO] 100%|##########| 1/1 [00:14<00:00, 14.57s/it]
+2026-12-22 17:51:36,330 [INFO] network run in 14.57s
+2026-12-22 17:51:36,331 [INFO] 0%|          | 0/4 [00:00<?, ?it/s]
+2026-12-22 17:51:36,692 [INFO] 100%|##########| 4/4 [00:00<00:00, 11.08it/s]
+2026-12-22 17:51:36,692 [WARNING] 3D stack used, but stitch_threshold=0 and do_3D=False, so masks are made per plane only
+2026-12-22 17:51:36,692 [INFO] masks created in 0.36s
+2026-12-22 17:51:36,857 [INFO] 0%|          | 0/1 [00:00<?, ?it/s]
+2026-12-22 17:51:51,667 [INFO] 100%|##########| 1/1 [00:14<00:00, 14.81s/it]
+2026-12-22 17:51:51,670 [INFO] network run in 14.81s
+2026-12-22 17:51:51,670 [INFO] 0%|          | 0/4 [00:00<?, ?it/s]
+2026-12-22 17:51:52,043 [INFO] 100%|##########| 4/4 [00:00<00:00, 10.72it/s]
+2026-12-22 17:51:52,043 [WARNING] 3D stack used, but stitch_threshold=0 and do_3D=False, so masks are made per plane only
+2026-12-22 17:51:52,043 [INFO] masks created in 0.37s
+2026-12-22 17:51:52,210 [INFO] 0%|          | 0/1 [00:00<?, ?it/s]
+2026-12-22 17:52:07,124 [INFO] 100%|##########| 1/1 [00:14<00:00, 14.91s/it]
+2026-12-22 17:52:07,126 [INFO] network run in 14.92s
+2026-12-22 17:52:07,126 [INFO] 0%|          | 0/4 [00:00<?, ?it/s]
+2026-12-22 17:52:07,516 [INFO] 100%|##########| 4/4 [00:00<00:00, 10.28it/s]
+2026-12-22 17:52:07,516 [WARNING] 3D stack used, but stitch_threshold=0 and do_3D=False, so masks are made per plane only
+2026-12-22 17:52:07,516 [INFO] masks created in 0.39s
+2026-12-22 17:52:07,683 [INFO] 0%|          | 0/1 [00:00<?, ?it/s]
+2026-12-22 17:52:22,450 [INFO] 100%|##########| 1/1 [00:14<00:00, 14.77s/it]
+2026-12-22 17:52:22,452 [INFO] network run in 14.77s
+2026-12-22 17:52:22,452 [INFO] 0%|          | 0/4 [00:00<?, ?it/s]
+2026-12-22 17:52:22,845 [INFO] 100%|##########| 4/4 [00:00<00:00, 10.19it/s]
+2026-12-22 17:52:22,845 [WARNING] 3D stack used, but stitch_threshold=0 and do_3D=False, so masks are made per plane only
+2026-12-22 17:52:22,845 [INFO] masks created in 0.39s
+2026-12-22 17:52:23,036 [INFO] 0%|          | 0/1 [00:00<?, ?it/s]
+2026-12-22 17:52:37,745 [INFO] 100%|##########| 1/1 [00:14<00:00, 14.71s/it]
+2026-12-22 17:52:37,747 [INFO] network run in 14.71s
+2026-12-22 17:52:37,747 [INFO] 0%|          | 0/4 [00:00<?, ?it/s]
+2026-12-22 17:52:38,128 [INFO] 100%|##########| 4/4 [00:00<00:00, 10.51it/s]
+2026-12-22 17:52:38,128 [WARNING] 3D stack used, but stitch_threshold=0 and do_3D=False, so masks are made per plane only
+2026-12-22 17:52:38,128 [INFO] masks created in 0.38s
+2026-12-22 17:52:38,298 [INFO] 0%|          | 0/1 [00:00<?, ?it/s]
+2026-12-22 17:52:53,006 [INFO] 100%|##########| 1/1 [00:14<00:00, 14.71s/it]
+2026-12-22 17:52:53,009 [INFO] network run in 14.71s
+2026-12-22 17:52:53,010 [INFO] 0%|          | 0/4 [00:00<?, ?it/s]
+2026-12-22 17:52:53,505 [INFO] 100%|##########| 4/4 [00:00<00:00,  8.08it/s]
+2026-12-22 17:52:53,505 [WARNING] 3D stack used, but stitch_threshold=0 and do_3D=False, so masks are made per plane only
+2026-12-22 17:52:53,505 [INFO] masks created in 0.50s
+2026-12-22 17:52:53,716 [INFO] 0%|          | 0/1 [00:00<?, ?it/s]
+2026-12-22 17:53:08,459 [INFO] 100%|##########| 1/1 [00:14<00:00, 14.74s/it]
+2026-12-22 17:53:08,462 [INFO] network run in 14.75s
+2026-12-22 17:53:08,463 [INFO] 0%|          | 0/4 [00:00<?, ?it/s]
+2026-12-22 17:53:09,038 [INFO] 100%|##########| 4/4 [00:00<00:00,  6.95it/s]
+2026-12-22 17:53:09,038 [WARNING] 3D stack used, but stitch_threshold=0 and do_3D=False, so masks are made per plane only
+2026-12-22 17:53:09,039 [INFO] masks created in 0.58s
+2026-12-22 17:53:09,223 [INFO] 0%|          | 0/1 [00:00<?, ?it/s]
+2026-12-22 17:53:23,943 [INFO] 100%|##########| 1/1 [00:14<00:00, 14.72s/it]
+2026-12-22 17:53:23,945 [INFO] network run in 14.72s
+2026-12-22 17:53:23,945 [INFO] 0%|          | 0/4 [00:00<?, ?it/s]
+2026-12-22 17:53:24,333 [INFO] 100%|##########| 4/4 [00:00<00:00, 10.31it/s]
+2026-12-22 17:53:24,333 [WARNING] 3D stack used, but stitch_threshold=0 and do_3D=False, so masks are made per plane only
+2026-12-22 17:53:24,333 [INFO] masks created in 0.39s
+2026-12-22 17:53:24,504 [INFO] 0%|          | 0/1 [00:00<?, ?it/s]
+2026-12-22 17:53:39,258 [INFO] 100%|##########| 1/1 [00:14<00:00, 14.75s/it]
+2026-12-22 17:53:39,260 [INFO] network run in 14.76s
+2026-12-22 17:53:39,261 [INFO] 0%|          | 0/4 [00:00<?, ?it/s]
+2026-12-22 17:53:39,654 [INFO] 100%|##########| 4/4 [00:00<00:00, 10.18it/s]
+2026-12-22 17:53:39,654 [WARNING] 3D stack used, but stitch_threshold=0 and do_3D=False, so masks are made per plane only
+2026-12-22 17:53:39,654 [INFO] masks created in 0.39s
+2026-12-22 17:53:39,824 [INFO] 0%|          | 0/1 [00:00<?, ?it/s]
+2026-12-22 17:53:54,625 [INFO] 100%|##########| 1/1 [00:14<00:00, 14.80s/it]
+2026-12-22 17:53:54,627 [INFO] network run in 14.80s
+2026-12-22 17:53:54,627 [INFO] 0%|          | 0/4 [00:00<?, ?it/s]
+2026-12-22 17:53:55,025 [INFO] 100%|##########| 4/4 [00:00<00:00, 10.06it/s]
+2026-12-22 17:53:55,025 [WARNING] 3D stack used, but stitch_threshold=0 and do_3D=False, so masks are made per plane only
+2026-12-22 17:53:55,025 [INFO] masks created in 0.40s
+2026-12-22 17:53:55,204 [INFO] 0%|          | 0/1 [00:00<?, ?it/s]
+2026-12-22 17:54:10,015 [INFO] 100%|##########| 1/1 [00:14<00:00, 14.81s/it]
+2026-12-22 17:54:10,018 [INFO] network run in 14.81s
+2026-12-22 17:54:10,018 [INFO] 0%|          | 0/4 [00:00<?, ?it/s]
+2026-12-22 17:54:10,400 [INFO] 100%|##########| 4/4 [00:00<00:00, 10.48it/s]
+2026-12-22 17:54:10,400 [WARNING] 3D stack used, but stitch_threshold=0 and do_3D=False, so masks are made per plane only
+2026-12-22 17:54:10,400 [INFO] masks created in 0.38s
+2026-12-22 17:54:10,575 [INFO] 0%|          | 0/1 [00:00<?, ?it/s]
+2026-12-22 17:54:25,394 [INFO] 100%|##########| 1/1 [00:14<00:00, 14.82s/it]
+2026-12-22 17:54:25,396 [INFO] network run in 14.82s
+2026-12-22 17:54:25,397 [INFO] 0%|          | 0/4 [00:00<?, ?it/s]
+2026-12-22 17:54:25,917 [INFO] 100%|##########| 4/4 [00:00<00:00,  7.68it/s]
+2026-12-22 17:54:25,918 [WARNING] 3D stack used, but stitch_threshold=0 and do_3D=False, so masks are made per plane only
+2026-12-22 17:54:25,918 [INFO] masks created in 0.52s
+2026-12-22 17:54:26,146 [INFO] 0%|          | 0/1 [00:00<?, ?it/s]
+2026-12-22 17:54:41,010 [INFO] 100%|##########| 1/1 [00:14<00:00, 14.86s/it]
+2026-12-22 17:54:41,013 [INFO] network run in 14.87s
+2026-12-22 17:54:41,014 [INFO] 0%|          | 0/4 [00:00<?, ?it/s]
+2026-12-22 17:54:41,538 [INFO] 100%|##########| 4/4 [00:00<00:00,  7.64it/s]
+2026-12-22 17:54:41,538 [WARNING] 3D stack used, but stitch_threshold=0 and do_3D=False, so masks are made per plane only
+2026-12-22 17:54:41,538 [INFO] masks created in 0.52s
+2026-12-22 17:54:41,616 [INFO]   batch_size=4: 0.26 img/s  mem=4.94 GB (allocator_peak)  cv=0.006  warmup=3
+2026-12-22 17:54:41,621 [INFO] Results written → results/colab_t4/20261222-172500_single/cellpose/batch_scale_infer.csv
+2026-12-22 17:54:43,300 [INFO] 0%|          | 0/1 [00:00<?, ?it/s]
+2026-12-22 17:55:12,892 [INFO] 100%|##########| 1/1 [00:29<00:00, 29.59s/it]
+2026-12-22 17:55:12,895 [INFO] network run in 29.60s
+2026-12-22 17:55:12,896 [INFO] 0%|          | 0/8 [00:00<?, ?it/s]
+2026-12-22 17:55:13,657 [INFO] 100%|##########| 8/8 [00:00<00:00, 10.51it/s]
+2026-12-22 17:55:13,657 [WARNING] 3D stack used, but stitch_threshold=0 and do_3D=False, so masks are made per plane only
+2026-12-22 17:55:13,657 [INFO] masks created in 0.76s
+2026-12-22 17:55:14,006 [INFO] 0%|          | 0/1 [00:00<?, ?it/s]
+2026-12-22 17:55:43,498 [INFO] 100%|##########| 1/1 [00:29<00:00, 29.49s/it]
+2026-12-22 17:55:43,502 [INFO] network run in 29.50s
+2026-12-22 17:55:43,502 [INFO] 0%|          | 0/8 [00:00<?, ?it/s]
+2026-12-22 17:55:44,256 [INFO] 100%|##########| 8/8 [00:00<00:00, 10.61it/s]
+2026-12-22 17:55:44,256 [WARNING] 3D stack used, but stitch_threshold=0 and do_3D=False, so masks are made per plane only
+2026-12-22 17:55:44,256 [INFO] masks created in 0.75s
+2026-12-22 17:55:44,591 [INFO] 0%|          | 0/1 [00:00<?, ?it/s]
+2026-12-22 17:56:14,065 [INFO] 100%|##########| 1/1 [00:29<00:00, 29.47s/it]
+2026-12-22 17:56:14,070 [INFO] network run in 29.48s
+2026-12-22 17:56:14,071 [INFO] 0%|          | 0/8 [00:00<?, ?it/s]
+2026-12-22 17:56:15,099 [INFO] 100%|##########| 8/8 [00:01<00:00,  7.79it/s]
+2026-12-22 17:56:15,099 [WARNING] 3D stack used, but stitch_threshold=0 and do_3D=False, so masks are made per plane only
+2026-12-22 17:56:15,099 [INFO] masks created in 1.03s
+2026-12-22 17:56:15,533 [INFO] 0%|          | 0/1 [00:00<?, ?it/s]
+2026-12-22 17:56:45,129 [INFO] 100%|##########| 1/1 [00:29<00:00, 29.60s/it]
+2026-12-22 17:56:45,133 [INFO] network run in 29.60s
+2026-12-22 17:56:45,133 [INFO] 0%|          | 0/8 [00:00<?, ?it/s]
+2026-12-22 17:56:45,895 [INFO] 100%|##########| 8/8 [00:00<00:00, 10.50it/s]
+2026-12-22 17:56:45,895 [WARNING] 3D stack used, but stitch_threshold=0 and do_3D=False, so masks are made per plane only
+2026-12-22 17:56:45,896 [INFO] masks created in 0.76s
+2026-12-22 17:56:46,242 [INFO] 0%|          | 0/1 [00:00<?, ?it/s]
+2026-12-22 17:57:15,757 [INFO] 100%|##########| 1/1 [00:29<00:00, 29.52s/it]
+2026-12-22 17:57:15,761 [INFO] network run in 29.52s
+2026-12-22 17:57:15,761 [INFO] 0%|          | 0/8 [00:00<?, ?it/s]
+2026-12-22 17:57:16,528 [INFO] 100%|##########| 8/8 [00:00<00:00, 10.43it/s]
+2026-12-22 17:57:16,529 [WARNING] 3D stack used, but stitch_threshold=0 and do_3D=False, so masks are made per plane only
+2026-12-22 17:57:16,529 [INFO] masks created in 0.77s
+2026-12-22 17:57:16,874 [INFO] 0%|          | 0/1 [00:00<?, ?it/s]
+2026-12-22 17:57:46,320 [INFO] 100%|##########| 1/1 [00:29<00:00, 29.45s/it]
+2026-12-22 17:57:46,325 [INFO] network run in 29.45s
+2026-12-22 17:57:46,325 [INFO] 0%|          | 0/8 [00:00<?, ?it/s]
+2026-12-22 17:57:47,350 [INFO] 100%|##########| 8/8 [00:01<00:00,  7.81it/s]
+2026-12-22 17:57:47,350 [WARNING] 3D stack used, but stitch_threshold=0 and do_3D=False, so masks are made per plane only
+2026-12-22 17:57:47,350 [INFO] masks created in 1.02s
+2026-12-22 17:57:47,787 [INFO] 0%|          | 0/1 [00:00<?, ?it/s]
+2026-12-22 17:58:17,368 [INFO] 100%|##########| 1/1 [00:29<00:00, 29.58s/it]
+2026-12-22 17:58:17,372 [INFO] network run in 29.59s
+2026-12-22 17:58:17,372 [INFO] 0%|          | 0/8 [00:00<?, ?it/s]
+2026-12-22 17:58:18,139 [INFO] 100%|##########| 8/8 [00:00<00:00, 10.44it/s]
+2026-12-22 17:58:18,139 [WARNING] 3D stack used, but stitch_threshold=0 and do_3D=False, so masks are made per plane only
+2026-12-22 17:58:18,139 [INFO] masks created in 0.77s
+2026-12-22 17:58:18,490 [INFO] 0%|          | 0/1 [00:00<?, ?it/s]
+2026-12-22 17:58:48,129 [INFO] 100%|##########| 1/1 [00:29<00:00, 29.64s/it]
+2026-12-22 17:58:48,132 [INFO] network run in 29.64s
+2026-12-22 17:58:48,132 [INFO] 0%|          | 0/8 [00:00<?, ?it/s]
+2026-12-22 17:58:48,903 [INFO] 100%|##########| 8/8 [00:00<00:00, 10.38it/s]
+2026-12-22 17:58:48,903 [WARNING] 3D stack used, but stitch_threshold=0 and do_3D=False, so masks are made per plane only
+2026-12-22 17:58:48,904 [INFO] masks created in 0.77s
+2026-12-22 17:58:49,244 [INFO] 0%|          | 0/1 [00:00<?, ?it/s]
+2026-12-22 17:59:18,584 [INFO] 100%|##########| 1/1 [00:29<00:00, 29.34s/it]
+2026-12-22 17:59:18,588 [INFO] network run in 29.34s
+2026-12-22 17:59:18,588 [INFO] 0%|          | 0/8 [00:00<?, ?it/s]
+2026-12-22 17:59:19,586 [INFO] 100%|##########| 8/8 [00:00<00:00,  8.02it/s]
+2026-12-22 17:59:19,586 [WARNING] 3D stack used, but stitch_threshold=0 and do_3D=False, so masks are made per plane only
+2026-12-22 17:59:19,586 [INFO] masks created in 1.00s
+2026-12-22 17:59:20,029 [INFO] 0%|          | 0/1 [00:00<?, ?it/s]
+2026-12-22 17:59:49,479 [INFO] 100%|##########| 1/1 [00:29<00:00, 29.45s/it]
+2026-12-22 17:59:49,482 [INFO] network run in 29.45s
+2026-12-22 17:59:49,483 [INFO] 0%|          | 0/8 [00:00<?, ?it/s]
+2026-12-22 17:59:50,259 [INFO] 100%|##########| 8/8 [00:00<00:00, 10.30it/s]
+2026-12-22 17:59:50,259 [WARNING] 3D stack used, but stitch_threshold=0 and do_3D=False, so masks are made per plane only
+2026-12-22 17:59:50,259 [INFO] masks created in 0.78s
+2026-12-22 17:59:50,601 [INFO] 0%|          | 0/1 [00:00<?, ?it/s]
+2026-12-22 18:00:20,141 [INFO] 100%|##########| 1/1 [00:29<00:00, 29.54s/it]
+2026-12-22 18:00:20,144 [INFO] network run in 29.54s
+2026-12-22 18:00:20,145 [INFO] 0%|          | 0/8 [00:00<?, ?it/s]
+2026-12-22 18:00:20,912 [INFO] 100%|##########| 8/8 [00:00<00:00, 10.43it/s]
+2026-12-22 18:00:20,913 [WARNING] 3D stack used, but stitch_threshold=0 and do_3D=False, so masks are made per plane only
+2026-12-22 18:00:20,913 [INFO] masks created in 0.77s
+2026-12-22 18:00:21,260 [INFO] 0%|          | 0/1 [00:00<?, ?it/s]
+2026-12-22 18:00:50,901 [INFO] 100%|##########| 1/1 [00:29<00:00, 29.64s/it]
+2026-12-22 18:00:50,905 [INFO] network run in 29.65s
+2026-12-22 18:00:50,905 [INFO] 0%|          | 0/8 [00:00<?, ?it/s]
+2026-12-22 18:00:51,693 [INFO] 100%|##########| 8/8 [00:00<00:00, 10.16it/s]
+2026-12-22 18:00:51,693 [WARNING] 3D stack used, but stitch_threshold=0 and do_3D=False, so masks are made per plane only
+2026-12-22 18:00:51,693 [INFO] masks created in 0.79s
+2026-12-22 18:00:52,032 [INFO] 0%|          | 0/1 [00:00<?, ?it/s]
+2026-12-22 18:01:21,450 [INFO] 100%|##########| 1/1 [00:29<00:00, 29.42s/it]
+2026-12-22 18:01:21,455 [INFO] network run in 29.42s
+2026-12-22 18:01:21,456 [INFO] 0%|          | 0/8 [00:00<?, ?it/s]
+2026-12-22 18:01:22,532 [INFO] 100%|##########| 8/8 [00:01<00:00,  7.43it/s]
+2026-12-22 18:01:22,532 [WARNING] 3D stack used, but stitch_threshold=0 and do_3D=False, so masks are made per plane only
+2026-12-22 18:01:22,533 [INFO] masks created in 1.08s
+2026-12-22 18:01:22,883 [INFO] 0%|          | 0/1 [00:00<?, ?it/s]
+2026-12-22 18:01:52,186 [INFO] 100%|##########| 1/1 [00:29<00:00, 29.30s/it]
+2026-12-22 18:01:52,190 [INFO] network run in 29.31s
+2026-12-22 18:01:52,191 [INFO] 0%|          | 0/8 [00:00<?, ?it/s]
+2026-12-22 18:01:52,981 [INFO] 100%|##########| 8/8 [00:00<00:00, 10.13it/s]
+2026-12-22 18:01:52,981 [WARNING] 3D stack used, but stitch_threshold=0 and do_3D=False, so masks are made per plane only
+2026-12-22 18:01:52,981 [INFO] masks created in 0.79s
+2026-12-22 18:01:53,092 [INFO]   batch_size=8: 0.26 img/s  mem=9.25 GB (allocator_peak)  cv=0.002  warmup=3
+2026-12-22 18:01:53,097 [INFO] Results written → results/colab_t4/20261222-172500_single/cellpose/batch_scale_infer.csv
+2026-12-22 18:01:55,877 [INFO] 0%|          | 0/1 [00:00<?, ?it/s]
+[W1222 18:01:56.851075868 CUDACachingAllocator.cpp:3934] memory allocation failed with OOM on device 0 while trying to allocate 4831838208 bytes (free: 2159869952, total: 15637086208).
+[W1222 18:01:56.851332827 CUDACachingAllocator.cpp:3934] memory allocation failed with OOM on device 0 while trying to allocate 4831838208 bytes (free: 2159869952, total: 15637086208).
+2026-12-22 18:01:56,857 [INFO] 0%|          | 0/1 [00:00<?, ?it/s]
+2026-12-22 18:01:56,857 [WARNING]   batch_size=16: oom – OutOfMemoryError: CUDA out of memory. Tried to allocate 4.50 GiB. GPU 0 has a total capacity of 14.56 GiB of which 2.01 GiB is free. Including non-PyTorch memory, this process has 12.55 GiB memory in use. Of the allocated memory 12.16 GiB is allocated by PyTorch, and 270.33 MiB is reserved by PyTorc
+2026-12-22 18:01:56,861 [INFO] Results written → results/colab_t4/20261222-172500_single/cellpose/batch_scale_infer.csv
+2026-12-22 18:01:56,861 [WARNING]   stopping cellpose/infer sweep at batch_size=16
+[bench] done 2026-12-22T18:01:58+00:00

@@ -1,0 +1,40 @@
+ WARN Encountered 1 warning while parsing the manifest:
+  ⚠ the `[system-requirements]` table is deprecated in favor of virtual
+  │ packages on `platforms`
+    ╭─[/content/bia_benchmarking/pixi.toml:81:23]
+ 80 │ platforms = ["osx-arm64"]
+ 81 │ system-requirements = { macos = "14.0" }
+    ·                       ─────────┬────────
+    ·                                ╰── declare these on the `platforms` entries instead
+ 82 │ [feature.mps.pypi-dependencies]
+    ╰────
+  help: e.g. platforms = ["linux-64"]
+
+[bench] 2026-12-22T18:29:05+00:00 host=d3a90071ecc4 job=local tag=single_microsam2
+preflight: {'backend': 'cuda', 'gpu_name': 'Tesla T4', 'runtime_version': 'cuda-12.6', 'cuda_version': '12.6', 'torch_version': '2.14.1+cu126', 'arch': 'x86_64', 'gpu_mem_total_gb': 15.64, 'mem_metric': 'allocator_peak'}
+PASS  backend                        0.00s  Tesla T4 cuda-12.6
+PASS  op conv2d                      1.82s  5.75 ms  (78x CPU)
+PASS  op conv3d                      1.14s  15.23 ms  (20x CPU)
+PASS  op matmul                      0.55s  5.25 ms  (28x CPU)
+PASS  op matmul_fp16                 0.59s  0.85 ms  (170x CPU)
+PASS  model microsam2                8.61s  512x512
+PREFLIGHT OK
+[bench] step microsam2_infer (budget 1500s)
+2026-12-22 18:29:27,025 [INFO] microsam2/infer on Tesla T4 [cuda cuda-12.6, torch 2.14.1+cu126]
+2026-12-22 18:29:40,110 [INFO]   batch_size=1: 7.75 img/s  mem=0.98 GB (allocator_peak)  cv=0.006  warmup=3
+2026-12-22 18:29:40,115 [INFO] Results written → results/colab_t4/20261222-172500_single/microsam2/batch_scale_infer.csv
+2026-12-22 18:29:49,175 [INFO]   batch_size=2: 5.94 img/s  mem=1.65 GB (allocator_peak)  cv=0.007  warmup=3
+2026-12-22 18:29:49,180 [INFO] Results written → results/colab_t4/20261222-172500_single/microsam2/batch_scale_infer.csv
+2026-12-22 18:30:05,843 [INFO]   batch_size=4: 5.61 img/s  mem=2.99 GB (allocator_peak)  cv=0.011  warmup=3
+2026-12-22 18:30:05,848 [INFO] Results written → results/colab_t4/20261222-172500_single/microsam2/batch_scale_infer.csv
+2026-12-22 18:30:39,059 [INFO]   batch_size=8: 5.53 img/s  mem=5.67 GB (allocator_peak)  cv=0.010  warmup=3
+2026-12-22 18:30:39,062 [INFO] Results written → results/colab_t4/20261222-172500_single/microsam2/batch_scale_infer.csv
+2026-12-22 18:31:41,712 [INFO]   batch_size=16: 5.21 img/s  mem=11.03 GB (allocator_peak)  cv=0.011  warmup=3
+2026-12-22 18:31:41,716 [INFO] Results written → results/colab_t4/20261222-172500_single/microsam2/batch_scale_infer.csv
+[W1222 18:31:54.212241273 CUDACachingAllocator.cpp:3934] memory allocation failed with OOM on device 0 while trying to allocate 4294967296 bytes (free: 2327642112, total: 15637086208).
+[W1222 18:31:55.498216327 CUDACachingAllocator.cpp:3934] memory allocation failed with OOM on device 0 while trying to allocate 2147483648 bytes (free: 180158464, total: 15637086208).
+[W1222 18:31:55.498412254 CUDACachingAllocator.cpp:3934] memory allocation failed with OOM on device 0 while trying to allocate 2147483648 bytes (free: 180158464, total: 15637086208).
+2026-12-22 18:31:55,448 [WARNING]   batch_size=32: oom – OutOfMemoryError: CUDA out of memory. Tried to allocate 2.00 GiB. GPU 0 has a total capacity of 14.56 GiB of which 171.81 MiB is free. Including non-PyTorch memory, this process has 14.39 GiB memory in use. Of the allocated memory 14.24 GiB is allocated by PyTorch, and 19.70 MiB is reserved by PyTor
+2026-12-22 18:31:55,452 [INFO] Results written → results/colab_t4/20261222-172500_single/microsam2/batch_scale_infer.csv
+2026-12-22 18:31:55,452 [WARNING]   stopping microsam2/infer sweep at batch_size=32
+[bench] done 2026-12-22T18:31:57+00:00
