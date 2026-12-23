@@ -124,3 +124,15 @@ def test_xla_timing_does_real_work():
     assert r.returncode == 0, r.stderr[-2000:]
     ratio = float(r.stdout.split("RATIO")[-1])
     assert ratio < 5, ratio
+
+
+def test_xla_step_time_is_the_synced_total_not_queueing(monkeypatch):
+    import math
+    from benchmarks.common import device as dev
+
+    monkeypatch.setattr(dev, "backend", lambda: "xla")
+    monkeypatch.setattr(dev, "xla_step", lambda: None)
+    monkeypatch.setattr(dev, "sync", lambda: __import__("time").sleep(0.02))   # the work happens here
+    t = dev.timed_loop(lambda: None, 4)
+    assert t.mean_s == pytest.approx(t.total_s / 4) and t.mean_s > 0.004
+    assert math.isnan(t.std_s)

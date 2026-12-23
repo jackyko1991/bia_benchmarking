@@ -277,6 +277,7 @@ class TimingResult:
     iter_s: List[float] = field(default_factory=list)  # per-iteration device times
     peak_mem_gb: float = 0.0
     mem_metric: str = "none"
+    per_iter: bool = True               # False: iter_s is just the mean (no per-step timing)
 
     @property
     def mean_s(self) -> float:
@@ -284,6 +285,8 @@ class TimingResult:
 
     @property
     def std_s(self) -> float:
+        if not self.per_iter:       # XLA: unknown, which must not read as "no spread"
+            return float("nan")
         return statistics.stdev(self.iter_s) if len(self.iter_s) > 1 else 0.0
 
     @property
@@ -340,8 +343,11 @@ def timed_loop(step: Callable[[], None], n_iters: int) -> TimingResult:
     total = time.perf_counter() - t0
     del out
     peak = mem.stop()
-    return TimingResult(total_s=total, iter_s=clock.intervals(), peak_mem_gb=peak,
-                        mem_metric=mem.metric)
+    # XLA runs steps asynchronously and has no device events: the marks time the queueing, not the
+    # work. Only the synced total is a measurement there.
+    iter_s = [total / n_iters] if hold else clock.intervals()
+    return TimingResult(total_s=total, iter_s=iter_s, peak_mem_gb=peak,
+                        mem_metric=mem.metric, per_iter=not hold)
 
 
 def adaptive_warmup(step: Callable[[], None], min_iters: int = 3, max_iters: int = 20,

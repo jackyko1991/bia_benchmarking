@@ -40,9 +40,12 @@ def check(name, fn):
 
 def _bench(fn, device, reps=5):
     # results are held until the sync: XLA only computes tensors something still references
-    out = fn()
-    if device.type != "cpu":
-        dev.sync()
+    # twice: XLA's first graph also creates the inputs and weights, so the second call compiles
+    # again (the graph that is then timed). One warm call would time that compile.
+    for _ in range(2):
+        out = fn()
+        if device.type != "cpu":
+            dev.sync()
     t0 = time.perf_counter()
     outs = []
     for _ in range(reps):
