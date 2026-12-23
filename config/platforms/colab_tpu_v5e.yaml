@@ -19,5 +19,7 @@ env:
   vars:
     PJRT_DEVICE: TPU
 warmup: {min: 3, max: 10}  # the first call of each batch size compiles; later ones are steady
+step_budget_extra_s: 1200   # uSAM2 compiles for minutes per batch size (smoke 2026-12-23: > 4 min)
+point_timeout_extra_s: 600
 energy: false             # no NVML/amdsmi on TPU
 hardware_notes: "TPU v5e (v5 lite), 1 chip, 16 GB HBM2e. bf16 matrix units; XLA compiles per input shape (warmup absorbs it). Cellpose (sparse ops) and InstanSeg (TorchScript) cannot run under XLA: recorded as unsupported_op."
