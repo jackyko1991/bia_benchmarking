@@ -1,0 +1,2 @@
+tag	job_id	n_gpus	submit	start	partition	node
+combined_n8	42744201	8	2026-12-23T17:21:05	2026-12-23T17:21:24	mi355x	gpu-u-40

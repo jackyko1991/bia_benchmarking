@@ -35,4 +35,4 @@ step_budget_extra_s: 2700
 point_timeout_extra_s: 1800
 energy: true
 hardware_notes: "gfx950, 288 GB HBM3E per GPU; billed per allocated GPU-hour even when idle."
-ep: {gpu_counts: [1, 8, 16], batch_size: {cellpose: 32, plantseg: 64}, rate: {cellpose: 12.7, plantseg: 36}}   # batch and items/s of the best single-GPU point
+ep: {gpu_counts: [1, 8, 16], batch_size: {cellpose: 32, plantseg: 64}, rate: {cellpose: 11.9, plantseg: 34.7}}   # batch and items/s of the best single-GPU point

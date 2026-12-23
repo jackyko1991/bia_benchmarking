@@ -1,0 +1,40 @@
+{
+ "gpus": {
+  "zenith_mi355x": 8,
+  "bmrc_gh200": 4,
+  "kirpc602": 2,
+  "kirpc541_rtx4000": 1
+ },
+ "items": {
+  "proportional": {
+   "cellpose": {
+    "zenith_mi355x": 14670,
+    "bmrc_gh200": 4315,
+    "kirpc602": 955,
+    "kirpc541_rtx4000": 60
+   },
+   "plantseg": {
+    "zenith_mi355x": 11838,
+    "bmrc_gh200": 7505,
+    "kirpc602": 580,
+    "kirpc541_rtx4000": 77
+   }
+  },
+  "equal": {
+   "cellpose": {
+    "zenith_mi355x": 10667,
+    "bmrc_gh200": 5333,
+    "kirpc602": 2667,
+    "kirpc541_rtx4000": 1333
+   },
+   "plantseg": {
+    "zenith_mi355x": 10667,
+    "bmrc_gh200": 5333,
+    "kirpc602": 2667,
+    "kirpc541_rtx4000": 1333
+   }
+  }
+ },
+ "run_id": "20261223-172045_combined",
+ "submitted": 1798046465.019732
+}
