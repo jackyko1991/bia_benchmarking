@@ -1,0 +1,38 @@
+{
+ "collected_at": "2026-12-23T09:36:02.469298+00:00",
+ "hostname": "gpu-u-38",
+ "machine": "x86_64",
+ "system": "Linux-5.14.0-570.165.1.el9_6.x86_64-x86_64-with-glibc2.34",
+ "python": "3.11.18 (main, Oct 26 2026, 11:35:17) [GCC 15.3.0]",
+ "cpu_count": 128,
+ "lscpu": "Architecture:                            x86_64\nCPU op-mode(s):                          32-bit, 64-bit\nAddress sizes:                           52 bits physical, 57 bits virtual\nByte Order:                              Little Endian\nCPU(s):                                  128\nOn-line CPU(s) list:                     0-127\nVendor ID:                               AuthenticAMD\nModel name:                              AMD EPYC 9575F 64-Core Processor\nCPU family:                              26\nModel:                                   2\nThread(s) per core:                      1\nCore(s) per socket:                      64\nSocket(s):                               2\nStepping:                                1\nBogoMIPS:                                6590.91\nFlags:                                   fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush mmx fxsr sse sse2 ht syscall nx mmxext fxsr_opt pdpe1gb rdtscp lm constant_tsc rep_good amd_lbr_v2 nopl xtopology nonstop_tsc cpuid extd_apicid aperfmperf rapl pni pclmulqdq monitor ssse3 fma cx16 pcid sse4_1 sse4_2 x2apic movbe popcnt aes xsave avx f16c rdrand lahf_lm cmp_legacy extapic cr8_legacy abm sse4a misalignsse 3dnowprefetch osvw ibs skinit wdt tce topoext perfctr_core perfctr_nb bpext perfctr_llc mwaitx cpb cat_l3 cdp_l3 hw_pstate ssbd mba perfmon_v2 ibrs ibpb stibp ibrs_enhanced vmmcall fsgsbase tsc_adjust bmi1 avx2 smep bmi2 erms invpcid cqm rdt_a avx512f avx512dq rdseed adx smap avx512ifma clflushopt clwb avx512cd sha_ni avx512bw avx512vl xsaveopt xsavec xgetbv1 xsaves cqm_llc cqm_occup_llc cqm_mbm_total cqm_mbm_local avx_vnni avx512_bf16 clzero irperf xsaveerptr rdpru wbnoinvd amd_ppin cppc arat npt lbrv svm_lock nrip_save tsc_scale vmcb_clean flushbyasid decodeassists pausefilter pfthreshold avic v_vmsave_vmload vgif x2avic v_spec_ctrl vnmi avx512vbmi umip pku ospke avx512_vbmi2 gfni vaes vpclmulqdq avx512_vnni avx512_bitalg avx512_vpopcntdq la57 rdpid bus_lock_detect movdiri movdir64b overflow_recov succor smca fsrm avx512_vp2intersect flush_l1d debug_swap amd_lbr_pmc_freeze\nL1d cache:                               6 MiB (128 instances)\nL1i cache:                               4 MiB (128 instances)\nL2 cache:                                128 MiB (128 instances)\nL3 cache:                                512 MiB (16 instances)\nNUMA node(s):                            2\nNUMA node0 CPU(s):                       0-63\nNUMA node1 CPU(s):                       64-127\nVulnerability Gather data sampling:      Not affected\nVulnerability Indirect target selection: Not affected\nVulnerability Itlb multihit:             Not affected\nVulnerability L1tf:                      Not affected\nVulnerability Mds:                       Not affected\nVulnerability Meltdown:                  Not affected\nVulnerability Mmio stale data:           Not affected\nVulnerability Reg file data sampling:    Not affected\nVulnerability Retbleed:                  Not affected\nVulnerability Spec rstack overflow:      Mitigation; Reduced Speculation\nVulnerability Spec store bypass:         Mitigation; Speculative Store Bypass disabled via prctl\nVulnerability Spectre v1:                Mitigation; usercopy/swapgs barriers and __user pointer sanitization\nVulnerability Spectre v2:                Mitigation; Enhanced / Automatic IBRS; IBPB conditional; STIBP disabled; RSB filling; PBRSB-eIBRS Not affected; BHI Not affected\nVulnerability Srbds:                     Not affected\nVulnerability Tsa:                       Not affected\nVulnerability Tsx async abort:           Not affected\nVulnerability Vmscape:                   Mitigation; IBPB before exit to userspace\n",
+ "meminfo": {
+  "MemTotal": "2377288128 kB",
+  "MemAvailable": "2248477264 kB",
+  "HugePages_Total": "1024",
+  "Hugepagesize": "2048 kB"
+ },
+ "nvidia": {},
+ "amd": {},
+ "apple": {},
+ "tpu": {},
+ "torch_device": {
+  "backend": "rocm",
+  "gpu_name": "AMD Instinct MI355X",
+  "runtime_version": "hip-7.2.53211",
+  "cuda_version": "n/a",
+  "torch_version": "2.14.1+rocm7.2",
+  "arch": "x86_64",
+  "gpu_mem_total_gb": 309.22,
+  "mem_metric": "allocator_peak"
+ },
+ "torch_devices": [
+  {
+   "index": 0,
+   "name": "AMD Instinct MI355X",
+   "total_memory_gb": 309.22,
+   "multi_processor_count": 256,
+   "gcn_arch": "gfx950:sramecc+:xnack-"
+  }
+ ]
+}
