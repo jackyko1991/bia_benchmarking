@@ -4,6 +4,21 @@ Throughput, memory, energy, and multi-GPU scaling benchmarks for common bioimage
 
 One CLI runner (`pixi run bench …`) renders the same job script for every machine. Hardware, scheduler, and environment details live in one YAML file per platform under [config/platforms/](config/platforms/). Every backend pins **PyTorch `2.14.1`** and **Cellpose `4.1.1`** so cross-platform differences reflect hardware and vendor runtime rather than framework versions.
 
+## Contents
+
+- [Which device should I use?](#which-device-should-i-use)
+- [Results](#results)
+  - [Single device](#single-device)
+  - [Parallel devices](#parallel-devices)
+- [Quickstart](#quickstart)
+- [Models & Suites](#models--suites)
+- [Supported Platforms](#supported-platforms)
+- [Reports & Cost Analysis](#reports--cost-analysis)
+- [Adding a Platform](#adding-a-platform)
+- [Safety & Environments](#safety-guards--environments)
+- [Repository Layout](#repository-layout)
+- [Technical Notes](docs/benchmark_notes.md)
+
 ## Which device should I use?
 
 **[Open the interactive device selector](https://jackyko1991.github.io/bia_benchmarking/)** to enter your dataset size, task, model type and priorities, or use the short tables below.
@@ -83,21 +98,6 @@ These tables put devices that ran every model first, then rank them by speed ove
 - **Model type:** in 2D, transformer models gain most from the MI355X; for convolutional ones the MI355X and GH200 are close, and the better one depends on the model. In 3D the GH200 leads for both.
 - **Memory:** large 3D volumes and training need more GPU memory, see the [largest batches](#single-device).
 - **Energy, access and cost:** the fastest device is not always the most efficient, and you need an account on each cluster.
-
-## Contents
-
-- [Which device should I use?](#which-device-should-i-use)
-- [Results](#results)
-  - [Single device](#single-device)
-  - [Parallel devices](#parallel-devices)
-- [Quickstart](#quickstart)
-- [Models & Suites](#models--suites)
-- [Supported Platforms](#supported-platforms)
-- [Reports & Cost Analysis](#reports--cost-analysis)
-- [Adding a Platform](#adding-a-platform)
-- [Safety & Environments](#safety-guards--environments)
-- [Repository Layout](#repository-layout)
-- [Technical Notes](docs/benchmark_notes.md)
 
 ---
 
