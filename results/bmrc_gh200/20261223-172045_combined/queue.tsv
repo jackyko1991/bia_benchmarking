@@ -1,0 +1,2 @@
+tag	job_id	n_gpus	submit	start	partition	node
+combined_n4	38472844	4	2026-12-23T17:21:05	2026-12-23T21:01:11	gpu_gh200_bmrc	compgh[006-007]

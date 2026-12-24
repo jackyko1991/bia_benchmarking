@@ -1,0 +1,41 @@
+{
+ "collected_at": "2026-12-23T18:42:17.059261+00:00",
+ "hostname": "a34d71e1ed45",
+ "machine": "x86_64",
+ "system": "Linux-6.6.159+-x86_64-with-glibc2.39",
+ "python": "3.11.18 (main, Oct 26 2026, 11:35:17) [GCC 15.3.0]",
+ "cpu_count": 24,
+ "lscpu": "Architecture:                            x86_64\nCPU op-mode(s):                          32-bit, 64-bit\nAddress sizes:                           48 bits physical, 48 bits virtual\nByte Order:                              Little Endian\nCPU(s):                                  24\nOn-line CPU(s) list:                     0-23\nVendor ID:                               AuthenticAMD\nModel name:                              AMD EPYC 7B13\nCPU family:                              25\nModel:                                   1\nThread(s) per core:                      2\nCore(s) per socket:                      12\nSocket(s):                               1\nStepping:                                0\nBogoMIPS:                                4900.00\nFlags:                                   fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush mmx fxsr sse sse2 ht syscall nx mmxext fxsr_opt pdpe1gb rdtscp lm constant_tsc rep_good nopl nonstop_tsc cpuid extd_apicid tsc_known_freq pni pclmulqdq ssse3 fma cx16 pcid sse4_1 sse4_2 x2apic movbe popcnt aes xsave avx f16c rdrand hypervisor lahf_lm cmp_legacy cr8_legacy abm sse4a misalignsse 3dnowprefetch osvw topoext ssbd ibrs ibpb stibp vmmcall fsgsbase tsc_adjust bmi1 avx2 smep bmi2 erms invpcid rdseed adx smap clflushopt clwb sha_ni xsaveopt xsavec xgetbv1 clzero xsaveerptr arat umip vaes vpclmulqdq rdpid fsrm\nHypervisor vendor:                       KVM\nVirtualization type:                     full\nL1d cache:                               384 KiB (12 instances)\nL1i cache:                               384 KiB (12 instances)\nL2 cache:                                6 MiB (12 instances)\nL3 cache:                                64 MiB (2 instances)\nNUMA node(s):                            1\nNUMA node0 CPU(s):                       0-23\nVulnerability Gather data sampling:      Not affected\nVulnerability Indirect target selection: Not affected\nVulnerability Itlb multihit:             Not affected\nVulnerability L1tf:                      Not affected\nVulnerability Mds:                       Not affected\nVulnerability Meltdown:                  Not affected\nVulnerability Mmio stale data:           Not affected\nVulnerability Reg file data sampling:    Not affected\nVulnerability Retbleed:                  Not affected\nVulnerability Spec rstack overflow:      Vulnerable\nVulnerability Spec store bypass:         Vulnerable\nVulnerability Spectre v1:                Vulnerable: __user pointer sanitization and usercopy barriers only; no swapgs barriers\nVulnerability Spectre v2:                Vulnerable; IBPB: disabled; STIBP: disabled; PBRSB-eIBRS: Not affected; BHI: Not affected\nVulnerability Srbds:                     Not affected\nVulnerability Tsa:                       Vulnerable\nVulnerability Tsx async abort:           Not affected\nVulnerability Vmscape:                   Not affected\n",
+ "meminfo": {
+  "MemTotal": "49334440 kB",
+  "MemAvailable": "46761460 kB",
+  "HugePages_Total": "0",
+  "Hugepagesize": "2048 kB"
+ },
+ "nvidia": {},
+ "amd": {},
+ "apple": {},
+ "tpu": {
+  "env": {
+   "TPU_WORKER_ID": "0",
+   "TPU_SKIP_MDS_QUERY": "1",
+   "TPU_CHIPS_PER_HOST_BOUNDS": "2,2,1",
+   "TPU_ACCELERATOR_TYPE": "v5e-1",
+   "TPU_RUNTIME_METRICS_PORTS": "8431,8432,8433,8434",
+   "TPU_HOST_BOUNDS": "1,1,1",
+   "PJRT_DEVICE": "TPU",
+   "TPU_WORKER_HOSTNAMES": "localhost"
+  },
+  "tpu_info": "+------------------------------------------------------------------------------+\n| tpu-info Version: 1.0.0               |   Timestamp: 2026-12-23 18:42:19 UTC |\n| libtpu Version:   0.0.21              |   Mode: One-shot                     |\n| TPU Topology:     2,2,1               |                                      |\n+------------------------------------------------------------------------------+\n\u256d\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500 Telemetry Warning \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u256e\n\u2502 WARNING: Libtpu metrics unavailable. Is there a framework using the TPU? See \u2502\n\u2502 [link=https://github.com/AI-Hypercomputer/cloud-accelerator-diagnostics/tree \u2502\n\u2502 /main/tpu_info]tpu_info docs for more information.                           \u2502\n\u2570\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u256f\nTPU Device Status                                                               \n+------------------------------------------------------------------------------+\n|           | Memory Usage   | Memory Bar     | HBM Bandwidth  | TensorCore    |\n| Device ID | (Used/Total)   | Gauge          | Util           | Duty Cycle    |\n|-----------+----------------+----------------+----------------+---------------|\n| 0         | N/A            | [..........]   | [..........]   | [..........]  |\n|           |                | N/A            | N/A            | N/A           |\n+------------------------------------------------------------------------------+\nTPU Process Monitor                                                             \n+------------------------------------------------------------------------------+\n|           | Device Path / VFIO     |      |              |                   |\n| Device ID | Path                   | PID  | Process Name | Memory Allocation |\n|-----------+------------------------+------+--------------+-------------------|\n| 0         | /dev/vfio/0            | None | N/A          | N/A               |\n+------------------------------------------------------------------------------+\n"
+ },
+ "torch_device": {
+  "backend": "xla",
+  "gpu_name": "TPU v5e-1",
+  "runtime_version": "xla-2.9.0",
+  "cuda_version": "n/a",
+  "torch_version": "2.9.0+cpu",
+  "arch": "x86_64",
+  "gpu_mem_total_gb": 16.91,
+  "mem_metric": "xla_peak"
+ }
+}

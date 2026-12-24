@@ -17,7 +17,7 @@ import numpy as np
 from matplotlib.lines import Line2D
 from matplotlib.patches import Patch
 
-from analysis import ep, tables
+from analysis import combined, ep, tables
 from analysis.load import load_results
 from analysis.style import MODEL_ORDER, PANEL_IN, model_label
 
@@ -30,7 +30,8 @@ DEVICES = {     # top to bottom: newest datacentre hardware first
     "zenith_mi355x": "MI355X 288 GB", "bmrc_gh200": "GH200 144 GB", "isambard_gh200": "GH200 96 GB",
     "bmrc_a100_80gb": "A100 80 GB", "bmrc_a100_40gb": "A100 40 GB", "kirpc602": "RTX A4500 20 GB",
     "kirpc541_rtx4000": "Quadro RTX 4000 8 GB", "colab_t4": "T4 16 GB (Colab)", "colab_tpu_v5e": "TPU v5e (Colab)"}
-HIGHLIGHT = {"zenith_mi355x": ("#ed1c24", "s", "-"), "bmrc_gh200": ("#76b900", "o", "-"), "bmrc_a100_80gb": ("#2f5d00", "^", "--")}
+HIGHLIGHT = {"zenith_mi355x": ("#ed1c24", "s", "-"), "bmrc_gh200": ("#76b900", "o", "-"), "bmrc_a100_80gb": ("#2f5d00", "^", "--"),
+             "colab_tpu_v5e": ("#4285f4", "D", "-")}
 # (model, mode) → mark after the title, explained once in the footnote of the figure
 MARKS = {("microsam2_3d", "infer"): "*", ("plantseg", "train"): "*", ("instanseg", "infer"): "#",
          ("noise2void", "train"): "†"}
@@ -191,49 +192,151 @@ def energy(d):
     return fig
 
 
-def scaling(run: Path):
-    t = ep.table([run])
-    q = {int(r["n_gpus"]): dt.datetime.fromisoformat(r["submit"]).replace(tzinfo=dt.timezone.utc).timestamp()
-         for r in csv.DictReader(open(run / "queue.tsv"), delimiter="\t")}
-    fig, axes = panels(3)
-    for m, ax in zip(("cellpose", "plantseg"), axes):
-        g = t[(t.model == m) & (t.status == "ok")]
-        base = g.throughput.iloc[0] / g.n_gpus.iloc[0]
-        x = np.array([0, g.n_gpus.max()])
-        ax.plot(x, x * base, color=GREY, lw=1.3, ls="--")
-        ax.plot(g.n_gpus, g.throughput, color=VENDOR["amd"][1], lw=2, marker="s", ms=7)
-        for n, y, eff in zip(g.n_gpus, g.throughput, g.efficiency):
-            ax.annotate(f"{num(y)}/s, {eff:.0%}", (n, y), xytext=(-8, 2) if n > 1 else (9, -3),
-                        textcoords="offset points", ha="right" if n > 1 else "left", fontsize=8)
-        ax.set_xticks(g.n_gpus)
-        ax.set_ylim(bottom=0)
-        ax.set_xlabel("GPUs")
-        ax.set_ylabel(unit(m))
-        ax.set_title(f"{model_label(m)}, speed {UP}")
-        ax.grid(axis="y", color=GRID, lw=0.8)
-        ax.tick_params(length=0)
-    ax = axes[2]
-    counts = sorted(t.n_gpus.unique())
-    for i, n in enumerate(counts):
-        ends = [json.loads(f.read_text())["t_end"] for f in run.glob(f"*/ep_n{n}/r*.json")]
-        total = (max(ends) - q[int(n)]) / 60
-        work = t[t.n_gpus == n].makespan_s.sum() / 60
-        ax.bar(i, work, width=0.55, color="#ed1c24")
-        ax.bar(i, total - work, bottom=work, width=0.55, color="#f9c6c8", edgecolor="white", lw=1.5)
-        ax.text(i, total + 0.8, f"{total:.0f} min", ha="center", fontsize=9)
-    ax.set_xticks(range(len(counts)), counts)
-    ax.set_xlabel("GPUs")
-    ax.set_ylabel("minutes")
-    ax.set_title(f"Total time {DOWN}")
-    ax.grid(axis="y", color=GRID, lw=0.8)
+CLUSTERS = {"zenith_mi355x": ("Zenith, MI355X", "#ed1c24", "s", "#f9c6c8", "#fdeaea"),
+            "bmrc_gh200": ("BMRC, GH200", "#76b900", "o", "#cfe6a3", "#eef6dd")}
+EP_MODELS = ("cellpose", "plantseg")
+
+
+def ep_runs():
+    """Latest complete `ep` run of each cluster: {platform: (run directory, table)}."""
+    out = {}
+    for p in CLUSTERS:
+        for run in sorted((RESULTS / p).glob("*_ep"), reverse=True):
+            t = ep.table([run])
+            if not t.empty and (t.status == "ok").all():
+                out[p] = (run, t)
+                break
+    return out
+
+
+def tidy(ax, axis="y"):
+    ax.grid(axis=axis, color=GRID, lw=0.8)
     ax.set_axisbelow(True)
     ax.tick_params(length=0)
-    frame(fig, "Parallel devices: one dataset split over several MI355X GPUs",
-          [Line2D([], [], color=VENDOR["amd"][1], marker="s", ms=7, lw=2, label="measured (MI355X)"),
-                 Line2D([], [], color=GREY, lw=1.3, ls="--", label="perfect scaling"),
-                 Patch(color="#ed1c24", label="computing"),
-                 Patch(color="#f9c6c8", label="queue, loading, warm-up")],
-           notes=["Total time: both models, from submitting the job to the last result. Percentages: efficiency against 1 GPU."])
+
+
+def scaling(runs):
+    fig, axes = panels(4, ncols=2)
+    ticks = sorted({n for _, t in runs.values() for n in t.n_gpus})
+    for k, m in enumerate(EP_MODELS):
+        speed, eff = axes[k], axes[2 + k]
+        for p, (_, t) in runs.items():
+            name, c, mk, *_ = CLUSTERS[p]
+            g = t[t.model == m]
+            x = np.array([0, g.n_gpus.max()])
+            speed.plot(x, x * g.throughput.iloc[0] / g.n_gpus.iloc[0], color=GREY, lw=1.3, ls="--")
+            speed.plot(g.n_gpus, g.throughput, color=c, marker=mk, lw=2, ms=7)
+            speed.annotate(num(g.throughput.iloc[-1]), (g.n_gpus.iloc[-1], g.throughput.iloc[-1]), xytext=(9, -4) if (p, m) == ("bmrc_gh200", "cellpose") else (-9, 3),
+                           textcoords="offset points", ha="left" if (p, m) == ("bmrc_gh200", "cellpose") else "right",
+                           fontsize=8.5)
+            eff.plot(g.n_gpus, 100 * g.efficiency, color=c, marker=mk, lw=2, ms=7)
+            eff.annotate(f"{g.efficiency.iloc[-1]:.0%}", (g.n_gpus.iloc[-1], 100 * g.efficiency.iloc[-1]),
+                         xytext=(0, -16), textcoords="offset points", ha="center", fontsize=8.5)
+        eff.axhline(100, color=GREY, lw=1.3, ls="--", zorder=1)
+        eff.set_ylim(0, 110)
+        speed.set_ylim(bottom=0)
+        speed.set_title(f"{model_label(m)}, speed {UP}")
+        eff.set_title(f"{model_label(m)}, efficiency {UP}")
+        speed.set_ylabel(unit(m))
+        eff.set_ylabel("% of perfect scaling")
+        for ax in (speed, eff):
+            ax.set_xticks(ticks)
+            ax.set_xlabel("GPUs")
+            tidy(ax)
+    frame(fig, "Parallel devices: scaling on one cluster",
+          [Line2D([], [], color=CLUSTERS[p][1], marker=CLUSTERS[p][2], ms=7, lw=2, label=CLUSTERS[p][0]) for p in runs]
+          + [Line2D([], [], color=GREY, lw=1.3, ls="--", label="perfect scaling")],
+          notes=["20,000 images or volumes, split evenly over the GPUs. Loading, warm-up and queueing are not included."])
+    return fig
+
+
+def total_time(runs):
+    """Submission to last result, split into queue, loading + warm-up, and computing."""
+    fig, axes = panels(len(runs), ncols=2)
+    utc = lambda v: dt.datetime.fromisoformat(v).replace(tzinfo=dt.timezone.utc).timestamp()  # noqa: E731
+    for ax, (p, (run, t)) in zip(axes, runs.items()):
+        name, dark, _, mid, light = CLUSTERS[p]
+        q = {int(r["n_gpus"]): (utc(r["submit"]), utc(r["start"]))
+             for r in csv.DictReader(open(run / "queue.tsv"), delimiter="\t")}
+        counts = sorted(int(n) for n in t.n_gpus.unique())
+        totals = {}
+        for i, n in enumerate(counts):
+            end = max(json.loads(f.read_text())["t_end"] for f in run.glob(f"*/ep_n{n}/r*.json"))
+            work = t[t.n_gpus == n].makespan_s.sum() / 60
+            queue = (q[n][1] - q[n][0]) / 60
+            rest = (end - q[n][1]) / 60 - work
+            bottom = 0
+            for v, c in ((work, dark), (rest, mid), (queue, light)):
+                ax.bar(i, v, bottom=bottom, width=0.55, color=c, edgecolor="white", lw=1)
+                bottom += v
+            totals[i] = bottom
+        for i, v in totals.items():
+            txt = f"{v:.0f} min" if v < 90 else f"{int(v // 60)} h {v % 60:02.0f} min"
+            ax.text(i, v + 0.02 * max(totals.values()), txt, ha="center", fontsize=9)
+        ax.set_ylim(0, 1.1 * max(totals.values()))
+        ax.set_xticks(range(len(counts)), counts)
+        ax.set_xlabel("GPUs")
+        ax.set_ylabel("minutes")
+        ax.set_title(name)
+        tidy(ax)
+    grey = ("#666666", "#b5b5b5", "#e8e8e8")
+    frame(fig, f"Parallel devices: total time {DOWN}",
+          [Patch(color=c, label=x) for c, x in zip(grey, ("computing", "loading and warm-up", "waiting in the queue"))],
+          notes=["Both models one after the other, from submitting the job to the last result.",
+                 "Dark to light as in the legend. The two clusters have different scales; queue times are from one day."])
+    return fig
+
+
+def combined_fig(run_id, runs):
+    """One dataset over all machines: time per machine, and speed against one cluster alone."""
+    t = combined.table(run_id, RESULTS)
+    if (t.status != "ok").any():
+        return None
+    short = {"zenith_mi355x": "Zenith", "bmrc_gh200": "BMRC", "kirpc602": "Workstation (A4500)",
+             "kirpc541_rtx4000": "Workstation (RTX 4000)"}
+    colors = {"proportional": "#191919", "equal": "#b5b5b5"}
+    fig, axes = panels(4, ncols=2, sharey="row")
+    for k, m in enumerate(EP_MODELS):
+        ax, ax2 = axes[k], axes[2 + k]
+        g = t[(t.model == m) & (t.platform != "ALL")]
+        names = list(dict.fromkeys(g.platform))
+        top = g.compute_s.max()
+        for i, p in enumerate(names):
+            for off, split in ((-0.19, "proportional"), (0.19, "equal")):
+                v = g[(g.platform == p) & (g.split == split)].compute_s.iloc[0]
+                ax.barh(i + off, v, height=0.34, color=colors[split])
+                ax.text(v + top * 0.02, i + off, f"{v:,.0f} s", va="center", fontsize=8)
+        gpus = g.drop_duplicates("platform").set_index("platform").gpus
+        ax.set_yticks(range(len(names)), [f"{short.get(p, p)}\n{gpus[p]} GPU{'s' if gpus[p] > 1 else ''}" for p in names])
+        ax.set_ylim(len(names) - 0.5, -0.5)
+        ax.set_xlim(0, top * 1.2)
+        ax.set_xlabel("seconds until this machine finished its share")
+        ax.set_title(f"{model_label(m)}, time {DOWN}")
+        ax.xaxis.set_major_locator(plt.MaxNLocator(4))
+        tidy(ax, "x")
+        rows = []
+        for p in ("bmrc_gh200", "zenith_mi355x"):
+            e = runs[p][1] if p in runs else None
+            e = e[(e.model == m) & (e.n_gpus == gpus.get(p, -1))] if e is not None else ()
+            if len(e):
+                rows.append((f"{short[p]} alone\n{gpus[p]} GPUs", e.throughput.iloc[0], CLUSTERS[p][1]))
+        total = t[(t.model == m) & (t.platform == "ALL")].set_index("split")
+        for split, x in (("equal", "All, equal split"), ("proportional", "All, split by speed")):
+            rows.append((f"{x}\n{total.gpus[split]} GPUs", total.throughput[split], colors[split]))
+        for i, (_, v, c) in enumerate(rows):
+            ax2.barh(i, v, height=0.62, color=c)
+            ax2.text(v + max(x[1] for x in rows) * 0.02, i, num(v), va="center", fontsize=8)
+        ax2.set_yticks(range(len(rows)), [x[0] for x in rows])
+        ax2.set_ylim(len(rows) - 0.5, -0.5)
+        ax2.set_xlim(0, max(x[1] for x in rows) * 1.2)
+        ax2.set_xlabel(unit(m))
+        ax2.set_title(f"{model_label(m)}, speed {UP}")
+        ax2.xaxis.set_major_locator(plt.MaxNLocator(4))
+        tidy(ax2, "x")
+    frame(fig, "Parallel devices: one dataset over four systems",
+          [Patch(color=colors["proportional"], label="split by speed"), Patch(color=colors["equal"], label="equal split"),
+           *[Patch(color=CLUSTERS[p][1], label=f"{short[p]} alone") for p in runs]],
+          notes=["Times as if all machines had started together; queueing, loading and warm-up are not included."])
     return fig
 
 
@@ -262,9 +365,14 @@ def update_readme(table, path=Path("README.md")):
 def main():
     d = data()
     figs = {f"single_device/{n}": f(d) for n, f in (("peak_speed", peak), ("batch_size", batch), ("energy", energy))}
-    runs = sorted((RESULTS / "zenith_mi355x").glob("*_ep"))
+    runs = ep_runs()
     if runs:
-        figs["parallel_devices/multi_gpu"] = scaling(runs[-1])
+        figs["parallel_devices/scaling"] = scaling(runs)
+        figs["parallel_devices/total_time"] = total_time(runs)
+    for f in sorted((RESULTS / "combined").glob("*.json"), reverse=True)[:1]:
+        fig = combined_fig(f.stem, runs)
+        if fig is not None:
+            figs["parallel_devices/combined"] = fig
     for n, f in figs.items():
         (OUT / n).parent.mkdir(parents=True, exist_ok=True)
         f.savefig(OUT / f"{n}.png", dpi=130)

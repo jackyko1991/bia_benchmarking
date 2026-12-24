@@ -1,0 +1,61 @@
+ WARN Encountered 2 warnings while parsing the manifest:
+  ⚠ the `[system-requirements]` table is deprecated in favor of virtual
+  │ packages on `platforms`
+    ╭─[/content/bia_benchmarking/pixi.toml:81:23]
+ 80 │ platforms = ["osx-arm64"]
+ 81 │ system-requirements = { macos = "14.0" }
+    ·                       ─────────┬────────
+    ·                                ╰── declare these on the `platforms` entries instead
+ 82 │ [feature.mps.pypi-dependencies]
+    ╰────
+  help: e.g. platforms = ["linux-64"]
+
+  ⚠ the `[system-requirements]` table is deprecated in favor of virtual
+  │ packages on `platforms`
+    ╭─[/content/bia_benchmarking/pixi.toml:92:23]
+ 91 │ platforms = ["linux-64"]
+ 92 │ system-requirements = { libc = "2.31" }   # libtpu wheels are manylinux_2_31 (Colab: Ubuntu 22.04, glibc 2.35)
+    ·                       ────────┬────────
+    ·                               ╰── declare these on the `platforms` entries instead
+ 93 │ [feature.tpu.pypi-dependencies]
+    ╰────
+  help: e.g. platforms = [{ name = "my-linux-64", platform = "linux-64", glibc
+        = "2.31" }]
+
+[bench] 2026-12-23T18:15:28+00:00 host=a34d71e1ed45 job=local tag=single_stardist
+preflight: {'backend': 'xla', 'gpu_name': 'TPU v5e-1', 'runtime_version': 'xla-2.9.0', 'cuda_version': 'n/a', 'torch_version': '2.9.0+cpu', 'arch': 'x86_64', 'gpu_mem_total_gb': 16.91, 'mem_metric': 'xla_peak'}
+PASS  backend                        0.00s  TPU v5e-1 xla-2.9.0
+PASS  op conv2d                      6.47s  3.07 ms  (23x CPU)
+PASS  op conv3d                      4.98s  3.54 ms  (14x CPU)
+PASS  op matmul                      1.31s  0.17 ms  (193x CPU)
+PASS  op matmul_fp16                 1.41s  0.20 ms  (165x CPU)
+PASS  model stardist                 3.02s  256x256
+PREFLIGHT OK
+[bench] step stardist_infer (budget 2700s)
+2026-12-23 18:16:02,307 [INFO] stardist/infer on TPU v5e-1 [xla xla-2.9.0, torch 2.9.0+cpu]
+2026-12-23 18:16:05,573 [INFO]   batch_size=1: 431.97 img/s  mem=0.05 GB (xla_peak)  cv=nan  warmup=4
+2026-12-23 18:16:05,578 [INFO] Results written → results/colab_tpu_v5e/20261223-175322_single/stardist/batch_scale_infer.csv
+2026-12-23 18:16:09,238 [INFO]   batch_size=2: 610.05 img/s  mem=0.07 GB (xla_peak)  cv=nan  warmup=4
+2026-12-23 18:16:09,242 [INFO] Results written → results/colab_tpu_v5e/20261223-175322_single/stardist/batch_scale_infer.csv
+2026-12-23 18:16:13,793 [INFO]   batch_size=4: 1041.16 img/s  mem=0.24 GB (xla_peak)  cv=nan  warmup=4
+2026-12-23 18:16:13,797 [INFO] Results written → results/colab_tpu_v5e/20261223-175322_single/stardist/batch_scale_infer.csv
+2026-12-23 18:16:21,593 [INFO]   batch_size=8: 1110.22 img/s  mem=0.64 GB (xla_peak)  cv=nan  warmup=4
+2026-12-23 18:16:21,598 [INFO] Results written → results/colab_tpu_v5e/20261223-175322_single/stardist/batch_scale_infer.csv
+2026-12-23 18:16:30,280 [INFO]   batch_size=16: 1217.05 img/s  mem=1.35 GB (xla_peak)  cv=nan  warmup=3
+2026-12-23 18:16:30,283 [INFO] Results written → results/colab_tpu_v5e/20261223-175322_single/stardist/batch_scale_infer.csv
+2026-12-23 18:16:38,303 [INFO]   batch_size=32: 1377.24 img/s  mem=2.90 GB (xla_peak)  cv=nan  warmup=3
+2026-12-23 18:16:38,308 [INFO] Results written → results/colab_tpu_v5e/20261223-175322_single/stardist/batch_scale_infer.csv
+2026-12-23 18:16:43,999 [INFO]   batch_size=64: 2166.86 img/s  mem=5.69 GB (xla_peak)  cv=nan  warmup=3
+2026-12-23 18:16:44,003 [INFO] Results written → results/colab_tpu_v5e/20261223-175322_single/stardist/batch_scale_infer.csv
+2026-12-23 18:16:50,977 [INFO]   batch_size=128: 3568.28 img/s  mem=11.26 GB (xla_peak)  cv=nan  warmup=3
+2026-12-23 18:16:50,981 [INFO] Results written → results/colab_tpu_v5e/20261223-175322_single/stardist/batch_scale_infer.csv
+2026-12-23 18:17:00,477 [INFO]   batch_size=256: 3417.82 img/s  mem=13.59 GB (xla_peak)  cv=nan  warmup=3
+2026-12-23 18:17:00,480 [INFO] Results written → results/colab_tpu_v5e/20261223-175322_single/stardist/batch_scale_infer.csv
+2026-12-23 18:17:00,581 [INFO]   extending sweep to batch_size=512 (until OOM)
+2026-12-23 18:17:12,841 [INFO]   batch_size=512: 3270.84 img/s  mem=13.59 GB (xla_peak)  cv=nan  warmup=3
+2026-12-23 18:17:12,845 [INFO] Results written → results/colab_tpu_v5e/20261223-175322_single/stardist/batch_scale_infer.csv
+2026-12-23 18:17:12,962 [INFO]   extending sweep to batch_size=1024 (until OOM)
+2026-12-23 18:17:26,863 [WARNING]   batch_size=1024: error – RuntimeError: Error loading program 'SyncTensorsGraph.512': Attempting to reserve 12.00G at the bottom of memory. That was not possible. There are 7.22G free, 0B reserved, and 7.22G reservable.
+2026-12-23 18:17:26,866 [INFO] Results written → results/colab_tpu_v5e/20261223-175322_single/stardist/batch_scale_infer.csv
+2026-12-23 18:17:26,867 [WARNING]   stopping stardist/infer sweep at batch_size=1024
+[bench] done 2026-12-23T18:17:28+00:00

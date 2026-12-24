@@ -1,0 +1,30 @@
+ WARN Encountered 2 warnings while parsing the manifest:
+  ⚠ the `[system-requirements]` table is deprecated in favor of virtual
+  │ packages on `platforms`
+    ╭─[/content/bia_benchmarking/pixi.toml:81:23]
+ 80 │ platforms = ["osx-arm64"]
+ 81 │ system-requirements = { macos = "14.0" }
+    ·                       ─────────┬────────
+    ·                                ╰── declare these on the `platforms` entries instead
+ 82 │ [feature.mps.pypi-dependencies]
+    ╰────
+  help: e.g. platforms = ["linux-64"]
+
+  ⚠ the `[system-requirements]` table is deprecated in favor of virtual
+  │ packages on `platforms`
+    ╭─[/content/bia_benchmarking/pixi.toml:92:23]
+ 91 │ platforms = ["linux-64"]
+ 92 │ system-requirements = { libc = "2.31" }   # libtpu wheels are manylinux_2_31 (Colab: Ubuntu 22.04, glibc 2.35)
+    ·                       ────────┬────────
+    ·                               ╰── declare these on the `platforms` entries instead
+ 93 │ [feature.tpu.pypi-dependencies]
+    ╰────
+  help: e.g. platforms = [{ name = "my-linux-64", platform = "linux-64", glibc
+        = "2.31" }]
+
+[bench] 2026-12-23T18:45:59+00:00 host=a34d71e1ed45 job=local tag=single_microsam2
+preflight: {'backend': 'xla', 'gpu_name': 'TPU v5e-1', 'runtime_version': 'xla-2.9.0', 'cuda_version': 'n/a', 'torch_version': '2.9.0+cpu', 'arch': 'x86_64', 'gpu_mem_total_gb': 16.91, 'mem_metric': 'xla_peak'}
+PASS  backend                        0.00s  TPU v5e-1 xla-2.9.0
+PASS  op conv2d                      6.25s  3.08 ms  (23x CPU)
+PASS  op conv3d                      4.79s  3.52 ms  (13x CPU)
+PASS  op matmul                      1.30s  0.18 ms  (160x CPU)

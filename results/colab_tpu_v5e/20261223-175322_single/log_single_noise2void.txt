@@ -1,0 +1,102 @@
+ WARN Encountered 2 warnings while parsing the manifest:
+  ⚠ the `[system-requirements]` table is deprecated in favor of virtual
+  │ packages on `platforms`
+    ╭─[/content/bia_benchmarking/pixi.toml:81:23]
+ 80 │ platforms = ["osx-arm64"]
+ 81 │ system-requirements = { macos = "14.0" }
+    ·                       ─────────┬────────
+    ·                                ╰── declare these on the `platforms` entries instead
+ 82 │ [feature.mps.pypi-dependencies]
+    ╰────
+  help: e.g. platforms = ["linux-64"]
+
+  ⚠ the `[system-requirements]` table is deprecated in favor of virtual
+  │ packages on `platforms`
+    ╭─[/content/bia_benchmarking/pixi.toml:92:23]
+ 91 │ platforms = ["linux-64"]
+ 92 │ system-requirements = { libc = "2.31" }   # libtpu wheels are manylinux_2_31 (Colab: Ubuntu 22.04, glibc 2.35)
+    ·                       ────────┬────────
+    ·                               ╰── declare these on the `platforms` entries instead
+ 93 │ [feature.tpu.pypi-dependencies]
+    ╰────
+  help: e.g. platforms = [{ name = "my-linux-64", platform = "linux-64", glibc
+        = "2.31" }]
+
+[bench] 2026-12-23T18:17:28+00:00 host=a34d71e1ed45 job=local tag=single_noise2void
+preflight: {'backend': 'xla', 'gpu_name': 'TPU v5e-1', 'runtime_version': 'xla-2.9.0', 'cuda_version': 'n/a', 'torch_version': '2.9.0+cpu', 'arch': 'x86_64', 'gpu_mem_total_gb': 16.91, 'mem_metric': 'xla_peak'}
+PASS  backend                        0.00s  TPU v5e-1 xla-2.9.0
+PASS  op conv2d                      6.32s  3.06 ms  (22x CPU)
+PASS  op conv3d                      4.79s  3.50 ms  (10x CPU)
+PASS  op matmul                      1.33s  0.21 ms  (94x CPU)
+PASS  op matmul_fp16                 1.26s  0.18 ms  (104x CPU)
+PASS  model noise2void               1.71s  64x64
+PREFLIGHT OK
+[bench] step noise2void_train (budget 2700s)
+2026-12-23 18:18:00,743 [INFO] noise2void/train on TPU v5e-1 [xla xla-2.9.0, torch 2.9.0+cpu]
+2026-12-23 18:18:13,321 [INFO]   batch_size=1: 20.55 img/s  mem=0.17 GB (xla_peak)  cv=nan  warmup=4
+2026-12-23 18:18:13,326 [INFO] Results written → results/colab_tpu_v5e/20261223-175322_single/noise2void/batch_scale_train.csv
+2026-12-23 18:18:23,643 [INFO]   batch_size=2: 40.81 img/s  mem=0.21 GB (xla_peak)  cv=nan  warmup=3
+2026-12-23 18:18:23,648 [INFO] Results written → results/colab_tpu_v5e/20261223-175322_single/noise2void/batch_scale_train.csv
+2026-12-23 18:18:43,267 [INFO]   batch_size=4: 78.44 img/s  mem=0.26 GB (xla_peak)  cv=nan  warmup=3
+2026-12-23 18:18:43,271 [INFO] Results written → results/colab_tpu_v5e/20261223-175322_single/noise2void/batch_scale_train.csv
+2026-12-23 18:18:53,507 [INFO]   batch_size=8: 151.06 img/s  mem=0.30 GB (xla_peak)  cv=nan  warmup=3
+2026-12-23 18:18:53,511 [INFO] Results written → results/colab_tpu_v5e/20261223-175322_single/noise2void/batch_scale_train.csv
+2026-12-23 18:19:08,678 [INFO]   batch_size=16: 273.95 img/s  mem=0.34 GB (xla_peak)  cv=nan  warmup=3
+2026-12-23 18:19:08,683 [INFO] Results written → results/colab_tpu_v5e/20261223-175322_single/noise2void/batch_scale_train.csv
+2026-12-23 18:19:27,504 [INFO]   batch_size=32: 468.51 img/s  mem=0.43 GB (xla_peak)  cv=nan  warmup=3
+2026-12-23 18:19:27,508 [INFO] Results written → results/colab_tpu_v5e/20261223-175322_single/noise2void/batch_scale_train.csv
+2026-12-23 18:20:00,135 [INFO]   batch_size=64: 657.32 img/s  mem=0.57 GB (xla_peak)  cv=nan  warmup=3
+2026-12-23 18:20:00,142 [INFO] Results written → results/colab_tpu_v5e/20261223-175322_single/noise2void/batch_scale_train.csv
+2026-12-23 18:20:47,864 [INFO]   batch_size=128: 870.58 img/s  mem=0.80 GB (xla_peak)  cv=nan  warmup=3
+2026-12-23 18:20:47,869 [INFO] Results written → results/colab_tpu_v5e/20261223-175322_single/noise2void/batch_scale_train.csv
+2026-12-23 18:22:00,425 [INFO]   batch_size=256: 1048.94 img/s  mem=1.17 GB (xla_peak)  cv=nan  warmup=3
+2026-12-23 18:22:00,433 [INFO] Results written → results/colab_tpu_v5e/20261223-175322_single/noise2void/batch_scale_train.csv
+2026-12-23 18:22:00,552 [INFO]   extending sweep to batch_size=512 (until OOM)
+2026-12-23 18:24:10,748 [INFO]   batch_size=512: 1043.79 img/s  mem=1.72 GB (xla_peak)  cv=nan  warmup=3
+2026-12-23 18:24:10,756 [INFO] Results written → results/colab_tpu_v5e/20261223-175322_single/noise2void/batch_scale_train.csv
+2026-12-23 18:24:10,887 [INFO]   extending sweep to batch_size=1024 (until OOM)
+runs/colab_tpu_v5e/20261223-175322_single/single_noise2void.sh: line 40:  6349 Killed                  timeout --kill-after=30 "$budget" "$@"
+[bench] step noise2void_train exited 137 (124 = timeout)
+[bench] step noise2void_infer (budget 2700s)
+2026-12-23 18:39:40,833 [INFO] noise2void/infer on TPU v5e-1 [xla xla-2.9.0, torch 2.9.0+cpu]
+2026-12-23 18:39:46,708 [INFO]   batch_size=1: 471.86 img/s  mem=0.04 GB (xla_peak)  cv=nan  warmup=4
+2026-12-23 18:39:46,712 [INFO] Results written → results/colab_tpu_v5e/20261223-175322_single/noise2void/batch_scale_infer.csv
+2026-12-23 18:39:48,458 [INFO]   batch_size=2: 897.59 img/s  mem=0.04 GB (xla_peak)  cv=nan  warmup=4
+2026-12-23 18:39:48,463 [INFO] Results written → results/colab_tpu_v5e/20261223-175322_single/noise2void/batch_scale_infer.csv
+2026-12-23 18:39:51,522 [INFO]   batch_size=4: 1761.17 img/s  mem=0.05 GB (xla_peak)  cv=nan  warmup=4
+2026-12-23 18:39:51,532 [INFO] Results written → results/colab_tpu_v5e/20261223-175322_single/noise2void/batch_scale_infer.csv
+2026-12-23 18:39:53,403 [INFO]   batch_size=8: 3634.64 img/s  mem=0.05 GB (xla_peak)  cv=nan  warmup=4
+2026-12-23 18:39:53,408 [INFO] Results written → results/colab_tpu_v5e/20261223-175322_single/noise2void/batch_scale_infer.csv
+2026-12-23 18:39:57,892 [INFO]   batch_size=16: 7152.98 img/s  mem=0.06 GB (xla_peak)  cv=nan  warmup=5
+2026-12-23 18:39:57,897 [INFO] Results written → results/colab_tpu_v5e/20261223-175322_single/noise2void/batch_scale_infer.csv
+2026-12-23 18:40:03,043 [INFO]   batch_size=32: 14209.05 img/s  mem=0.07 GB (xla_peak)  cv=nan  warmup=4
+2026-12-23 18:40:03,050 [INFO] Results written → results/colab_tpu_v5e/20261223-175322_single/noise2void/batch_scale_infer.csv
+2026-12-23 18:40:07,428 [INFO]   batch_size=64: 28111.27 img/s  mem=0.09 GB (xla_peak)  cv=nan  warmup=4
+2026-12-23 18:40:07,432 [INFO] Results written → results/colab_tpu_v5e/20261223-175322_single/noise2void/batch_scale_infer.csv
+2026-12-23 18:40:13,079 [INFO]   batch_size=128: 54203.46 img/s  mem=0.10 GB (xla_peak)  cv=nan  warmup=4
+2026-12-23 18:40:13,084 [INFO] Results written → results/colab_tpu_v5e/20261223-175322_single/noise2void/batch_scale_infer.csv
+2026-12-23 18:40:17,373 [INFO]   batch_size=256: 73241.61 img/s  mem=0.14 GB (xla_peak)  cv=nan  warmup=4
+2026-12-23 18:40:17,410 [INFO] Results written → results/colab_tpu_v5e/20261223-175322_single/noise2void/batch_scale_infer.csv
+2026-12-23 18:40:17,519 [INFO]   extending sweep to batch_size=512 (until OOM)
+2026-12-23 18:40:23,001 [INFO]   batch_size=512: 64044.16 img/s  mem=0.20 GB (xla_peak)  cv=nan  warmup=4
+2026-12-23 18:40:23,005 [INFO] Results written → results/colab_tpu_v5e/20261223-175322_single/noise2void/batch_scale_infer.csv
+2026-12-23 18:40:23,110 [INFO]   extending sweep to batch_size=1024 (until OOM)
+2026-12-23 18:40:28,548 [INFO]   batch_size=1024: 69831.23 img/s  mem=0.31 GB (xla_peak)  cv=nan  warmup=3
+2026-12-23 18:40:28,555 [INFO] Results written → results/colab_tpu_v5e/20261223-175322_single/noise2void/batch_scale_infer.csv
+2026-12-23 18:40:28,656 [INFO]   extending sweep to batch_size=2048 (until OOM)
+2026-12-23 18:40:34,335 [INFO]   batch_size=2048: 70108.34 img/s  mem=0.53 GB (xla_peak)  cv=nan  warmup=3
+2026-12-23 18:40:34,339 [INFO] Results written → results/colab_tpu_v5e/20261223-175322_single/noise2void/batch_scale_infer.csv
+2026-12-23 18:40:34,440 [INFO]   extending sweep to batch_size=4096 (until OOM)
+2026-12-23 18:40:42,805 [INFO]   batch_size=4096: 68826.30 img/s  mem=0.91 GB (xla_peak)  cv=nan  warmup=3
+2026-12-23 18:40:42,810 [INFO] Results written → results/colab_tpu_v5e/20261223-175322_single/noise2void/batch_scale_infer.csv
+2026-12-23 18:40:42,915 [INFO]   extending sweep to batch_size=8192 (until OOM)
+2026-12-23 18:40:53,057 [INFO]   batch_size=8192: 64669.09 img/s  mem=1.66 GB (xla_peak)  cv=nan  warmup=3
+2026-12-23 18:40:53,062 [INFO] Results written → results/colab_tpu_v5e/20261223-175322_single/noise2void/batch_scale_infer.csv
+2026-12-23 18:40:53,163 [INFO]   extending sweep to batch_size=16384 (until OOM)
+2026-12-23 18:41:08,126 [INFO]   batch_size=16384: 64760.98 img/s  mem=3.15 GB (xla_peak)  cv=nan  warmup=3
+2026-12-23 18:41:08,131 [INFO] Results written → results/colab_tpu_v5e/20261223-175322_single/noise2void/batch_scale_infer.csv
+2026-12-23 18:41:08,247 [INFO]   extending sweep to batch_size=32768 (until OOM)
+2026-12-23 18:41:25,006 [WARNING]   batch_size=32768: oom – ValueError: XLA:TPU compile permanent error. Ran out of memory in memory space hbm. Used 24.00G of 15.75G hbm. Exceeded hbm capacity by 8.25G.  Total hbm usage >= 24.25G:     reserved        258.00M      program          24.00G      arguments            0B   Output size 0B; shares 0B with arguments.
+2026-12-23 18:41:25,010 [INFO] Results written → results/colab_tpu_v5e/20261223-175322_single/noise2void/batch_scale_infer.csv
+2026-12-23 18:41:25,010 [WARNING]   stopping noise2void/infer sweep at batch_size=32768
+[bench] done 2026-12-23T18:41:27+00:00
