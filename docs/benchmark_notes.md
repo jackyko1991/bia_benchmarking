@@ -129,7 +129,7 @@ Each run stores outputs in `results/<platform>/<run_id>/`:
 - **Fix:** Pure PyTorch reimplementation in [benchmarks/stardist/stardist_torch.py](../benchmarks/stardist/stardist_torch.py) (UNet encoder + probability and 32-ray distance heads). Throughput benchmark only; does not replicate StarDist's exact inference or post-processing logic.
 
 ### Cellpose v4 API and architecture change
-- **Problem:** Cellpose 4.0+ removed the `Cellpose` wrapper class and `model_type` argument, and replaced the UNet-based `cyto3` default model with `cpsam` (ViT-H + SAM decoder, 1.2 GB).
+- **Problem:** Cellpose 4.0+ removed the `Cellpose` wrapper class and `model_type` argument, and replaced the UNet-based `cyto3` default model with `cpsam` (ViT-L + SAM decoder, 1.2 GB).
 - **Fix:** Use `cp_models.CellposeModel(gpu=True)` and `model.eval(imgs, ...)` (`channels` optional). Expect much lower throughput than legacy `cyto3` (~7 img/s instead of ~100+ img/s on the same images).
 
 ### Missing `GLIBCXX_3.4.29` on RHEL8 head nodes

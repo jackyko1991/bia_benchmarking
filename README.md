@@ -4,7 +4,100 @@ Throughput, memory, energy, and multi-GPU scaling benchmarks for common bioimage
 
 One CLI runner (`pixi run bench …`) renders the same job script for every machine. Hardware, scheduler, and environment details live in one YAML file per platform under [config/platforms/](config/platforms/). Every backend pins **PyTorch `2.14.1`** and **Cellpose `4.1.1`** so cross-platform differences reflect hardware and vendor runtime rather than framework versions.
 
-**Contents:** [Results](#results) ([single device](#single-device), [parallel devices](#parallel-devices)) · [Quickstart](#quickstart) · [Models & Suites](#models--suites) · [Supported Platforms](#supported-platforms) · [Reports & Cost Analysis](#reports--cost-analysis) · [Adding a Platform](#adding-a-platform) · [Safety & Environments](#safety-guards--environments) · [Repository Layout](#repository-layout) · [Technical Notes](docs/benchmark_notes.md)
+## Which device should I use?
+
+**[Open the interactive device selector](https://jackyko1991.github.io/bia_benchmarking/)** to enter your dataset size, task, model type and priorities, or use the short tables below.
+
+Open the case that matches your work. Each table lists up to five devices with their best measured speed on one GPU, and how long our own jobs waited in the queue.
+
+<!-- selector -->
+<details>
+<summary><b>2D images, inference, transformer models</b>: start with MI355X 288 GB</summary>
+
+| Device | Cellpose (images/s) | μSAM2 (images/s) | Typical queue |
+| --- | --- | --- | --- |
+| MI355X 288 GB | 12.7 | 191 | under 1 min |
+| GH200 144 GB | 6.98 | 86.8 | 11 min |
+| GH200 96 GB | 6.83 | 81.6 | 1 min |
+| A100 80 GB | 4.8 | 42.5 | 84 min |
+| A100 40 GB | 4.26 | 39.4 | 39 min |
+
+</details>
+
+<details>
+<summary><b>2D images, inference, convolutional models</b>: start with MI355X 288 GB</summary>
+
+| Device | InstanSeg (images/s) | StarDist (images/s) | Noise2Void (images/s) | Typical queue |
+| --- | --- | --- | --- | --- |
+| MI355X 288 GB | 52.1 | 3,086 | 41,820 | under 1 min |
+| GH200 144 GB | 36.9 | 3,129 | 49,380 | 11 min |
+| GH200 96 GB | 38.3 | 2,721 | 44,550 | 1 min |
+| A100 80 GB | 30.6 | 1,378 | 22,720 | 84 min |
+| A100 40 GB | 29.5 | 1,214 | 20,100 | 39 min |
+
+</details>
+
+<details>
+<summary><b>3D volumes, inference</b>: start with GH200 144 GB</summary>
+
+| Device | PlantSeg (3D) (volumes/s) | μSAM2 (3D) (volumes/s) | Typical queue |
+| --- | --- | --- | --- |
+| GH200 144 GB | 44.4 | 0.237 | 11 min |
+| GH200 96 GB | 38.4 | 0.234 | 1 min |
+| A100 80 GB | 18.2 | 0.137 | 84 min |
+| A100 40 GB | 15.3 | 0.125 | 39 min |
+| MI355X 288 GB | 36.7 | 0.018 | under 1 min |
+
+</details>
+
+<details>
+<summary><b>2D images, training</b>: start with MI355X 288 GB</summary>
+
+| Device | Noise2Void (images/s) | Typical queue |
+| --- | --- | --- |
+| MI355X 288 GB | 4,439 | under 1 min |
+| GH200 96 GB | 3,795 | 1 min |
+| GH200 144 GB | 3,698 | 11 min |
+| A100 80 GB | 2,987 | 84 min |
+| A100 40 GB | 2,625 | 39 min |
+
+</details>
+
+<details>
+<summary><b>3D volumes, training</b>: start with GH200 144 GB</summary>
+
+| Device | PlantSeg (3D) (volumes/s) | Typical queue |
+| --- | --- | --- |
+| GH200 144 GB | 11.3 | 11 min |
+| GH200 96 GB | 10.7 | 1 min |
+| MI355X 288 GB | 7.02 | under 1 min |
+| A100 80 GB | 5.66 | 84 min |
+| A100 40 GB | 4.81 | 39 min |
+
+</details>
+<!-- /selector -->
+
+These tables put devices that ran every model first, then rank them by speed over all the models. Also consider:
+
+- **Dataset size:** for small jobs a workstation without a queue often finishes first; for large ones the faster cluster GPU makes up for the wait.
+- **Model type:** in 2D, transformer models gain most from the MI355X; for convolutional ones the MI355X and GH200 are close, and the better one depends on the model. In 3D the GH200 leads for both.
+- **Memory:** large 3D volumes and training need more GPU memory, see the [largest batches](#single-device).
+- **Energy, access and cost:** the fastest device is not always the most efficient, and you need an account on each cluster.
+
+## Contents
+
+- [Which device should I use?](#which-device-should-i-use)
+- [Results](#results)
+  - [Single device](#single-device)
+  - [Parallel devices](#parallel-devices)
+- [Quickstart](#quickstart)
+- [Models & Suites](#models--suites)
+- [Supported Platforms](#supported-platforms)
+- [Reports & Cost Analysis](#reports--cost-analysis)
+- [Adding a Platform](#adding-a-platform)
+- [Safety & Environments](#safety-guards--environments)
+- [Repository Layout](#repository-layout)
+- [Technical Notes](docs/benchmark_notes.md)
 
 ---
 
@@ -16,7 +109,7 @@ Images and volumes are synthetic and already in memory, so these numbers show th
 
 One GPU, with the batch size that gave the best speed on that device.
 
-- **Large 2D models run fastest on the MI355X:** about 1.8× the best GH200 for Cellpose and 2.2× for μSAM2.
+- **2D transformer models run fastest on the MI355X:** about 1.8× the best GH200 for Cellpose and 2.2× for μSAM2. For the small convolutional networks StarDist and Noise2Void, inference on the MI355X is equal or slower (0.99× and 0.85×). The transformers ran in 16-bit and these two in 32-bit, so number format may explain part of the difference.
 - **3D models run fastest on the GH200.** For 3D μSAM2, AMD's library falls back to slow routines and the MI355X is about 13× slower.
 - **The TPU v5e is fastest for the small 2D networks:** about 1.5× the best GPU for Noise2Void inference and 14% ahead for StarDist. It cannot run Cellpose or InstanSeg, and has little room for 3D volumes.
 - **Larger batches help some models much more than others.** On the large GPUs Cellpose gains about 10%; PlantSeg, StarDist and Noise2Void gain several times over.
@@ -127,12 +220,12 @@ Workloads are defined in [benchmarks/workloads.py](benchmarks/workloads.py); bat
 
 | Model | Task | Architecture | Input | Default modes |
 |---|---|---|---|---|
-| Cellpose 4.1.1 (`cpsam`) | Cell segmentation | ViT-H + SAM decoder | `512×512` RGB | `infer` |
+| Cellpose 4.1.1 (`cpsam`) | Cell segmentation | Transformer (ViT-L) | `512×512` RGB | `infer` |
 | StarDist (PyTorch reimpl.) | Nucleus detection | UNet, prob/dist dual head (32 rays) | `256×256` | `infer` |
 | Noise2Void | Self-supervised denoising | 2D UNet (blind-spot) | `64×64` patches | `train`, `infer` |
 | PlantSeg | 3D cell segmentation | 3D UNet (GroupNorm) | `64×256×256` | `train`, `infer` |
-| μSAM2 (`hvit_t_cells`) | Cell segmentation, 2D and 3D | SAM2 Hiera encoder + UniSAM2 decoder | `512×512`, `32×512×512` | `infer` |
-| InstanSeg | Nucleus and cell segmentation | `fluorescence_nuclei_and_cells`, post-processing included | `512×512`, 2 channels | `infer` |
+| μSAM2 (`hvit_t_cells`) | Cell segmentation, 2D and 3D | Transformer encoder (SAM2 Hiera) + 3D-convolution decoder (UniSAM2) | `512×512`, `32×512×512` | `infer` |
+| InstanSeg | Nucleus and cell segmentation | Convolutional U-Net (`fluorescence_nuclei_and_cells`), post-processing included | `512×512`, 2 channels | `infer` |
 
 ### Suites
 

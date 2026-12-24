@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BIA Benchmark: device selector</title>
+<style>
+:root{color-scheme:light dark;--bg:#fff;--ink:#191919;--mute:#5f5f5f;--line:#dcdcdc;--soft:#f5f5f5;--nvidia:#76b900;--amd:#ed1c24;--google:#4285f4}
+@media (prefers-color-scheme:dark){:root{--bg:#151515;--ink:#eee;--mute:#aaa;--line:#3a3a3a;--soft:#202020}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:1000px;margin:auto;padding:28px 16px 48px}
+h1{font-size:1.6rem;margin:0 0 4px}h2{font-size:1.15rem;margin:28px 0 8px}
+p{margin:0 0 12px}.mute{color:var(--mute);font-size:.9rem}a{color:inherit}
+form{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px;background:var(--soft);padding:16px;border-radius:8px;margin:18px 0}
+label{display:block;font-size:.88rem;font-weight:600}
+select,input{display:block;width:100%;margin-top:4px;padding:8px;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px}
+.wrap{overflow-x:auto}table{border-collapse:collapse;width:100%}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:.85rem;color:var(--mute)}td.n{white-space:nowrap;font-variant-numeric:tabular-nums}
+.bar{height:8px;min-width:2px;border-radius:0 4px 4px 0;margin-top:6px}
+.nvidia{background:var(--nvidia)}.amd{background:var(--amd)}.google{background:var(--google)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body><main>
+<h1>Which device should I use?</h1>
+<p class="mute">Estimates from the measured speeds in the <a href="https://github.com/jackyko1991/bia_benchmarking">BIA Benchmark</a>, for one GPU or TPU chip.</p>
+<form id="f">
+<label>Images<select name="dim"><option value="2d">2D images</option><option value="3d">3D volumes</option></select></label>
+<label>Task<select name="task"><option value="infer">Inference</option><option value="train">Training</option><option value="both">Both (general use)</option></select></label>
+<label>Model type<select name="arch"><option value="">Any</option><option value="transformer">Transformer</option><option value="conv">Convolutional (U-Net)</option></select></label>
+<label>Model<select name="model"></select></label>
+<label><span id="nl">Number of images</span><input name="n" type="number" min="1" value="10000"></label>
+<label>Width and height (pixels)<input name="xy" type="number" min="1" value="1024"></label>
+<label id="zl">Depth (slices)<input name="z" type="number" min="1" value="64"></label>
+<label id="el">Training epochs<input name="ep" type="number" min="1" value="10"></label>
+<label>Most important<select name="by"><option value="total">Earliest result, with queue</option><option value="run">Shortest computing time</option><option value="j">Least energy</option></select></label>
+<label>GPU memory<select name="mem"><option value="0">Any</option><option value="16">16 GB or more</option><option value="40">40 GB or more</option><option value="80">80 GB or more</option><option value="140">140 GB or more</option></select></label>
+<label>Where<select name="place"><option value="">Anywhere</option><option value="workstation">Workstation</option><option value="cluster">HPC cluster</option><option value="cloud">Cloud (Colab)</option></select></label>
+</form>
+<div id="out" aria-live="polite"></div>
+<h2>How the estimate works</h2>
+<p class="mute">Your data is converted to the image size each model was tested with, by counting pixels; tile overlap is ignored. Computing time is that amount divided by the best measured speed. The queue is the median wait of our own one-GPU jobs, so yours may differ a lot. Reading files, loading the model and warm-up (up to several minutes) are not included. With several models, devices are ranked by their geometric mean, and the table shows the range.</p>
+</main>
+<script id="data" type="application/json">{"devices":{"zenith_mi355x":{"name":"MI355X 288 GB","place":"cluster","vendor":"amd","mem":309,"wait":20,"jobs":13},"bmrc_gh200":{"name":"GH200 144 GB","place":"cluster","vendor":"nvidia","mem":153,"wait":650,"jobs":11},"isambard_gh200":{"name":"GH200 96 GB","place":"cluster","vendor":"nvidia","mem":102,"wait":71,"jobs":9},"bmrc_a100_80gb":{"name":"A100 80 GB","place":"cluster","vendor":"nvidia","mem":85,"wait":5040,"jobs":7},"bmrc_a100_40gb":{"name":"A100 40 GB","place":"cluster","vendor":"nvidia","mem":42,"wait":2343,"jobs":7},"kirpc602":{"name":"RTX A4500 20 GB","place":"workstation","vendor":"nvidia","mem":21,"wait":0,"jobs":0},"kirpc541_rtx4000":{"name":"Quadro RTX 4000 8 GB","place":"workstation","vendor":"nvidia","mem":8,"wait":0,"jobs":0},"colab_t4":{"name":"T4 16 GB (Colab)","place":"cloud","vendor":"nvidia","mem":16,"wait":0,"jobs":0},"colab_tpu_v5e":{"name":"TPU v5e (Colab)","place":"cloud","vendor":"google","mem":17,"wait":0,"jobs":0}},"tests":[{"model":"cellpose","label":"Cellpose","mode":"infer","dim":"2d","arch":"transformer","shape":[512,512],"unit":"images/s","why":{"colab_tpu_v5e":"unsupported"},"dev":{"bmrc_a100_40gb":{"speed":4.265,"batch":16,"j":39.3},"bmrc_a100_80gb":{"speed":4.804,"batch":8,"j":39.8},"bmrc_gh200":{"speed":6.979,"batch":8,"j":60.4},"colab_t4":{"speed":0.3234,"batch":1,"j":212.0},"isambard_gh200":{"speed":6.835,"batch":8,"j":43.1},"kirpc541_rtx4000":{"speed":0.3878,"batch":2,"j":210.0},"kirpc602":{"speed":3.076,"batch":2,"j":59.4},"zenith_mi355x":{"speed":12.67,"batch":32,"j":52.2}}},{"model":"microsam2","label":"\u03bcSAM2","mode":"infer","dim":"2d","arch":"transformer","shape":[512,512],"unit":"images/s","why":{"colab_tpu_v5e":"not measured"},"dev":{"bmrc_a100_40gb":{"speed":39.39,"batch":16,"j":6.11},"bmrc_a100_80gb":{"speed":42.54,"batch":16,"j":5.98},"bmrc_gh200":{"speed":86.76,"batch":16,"j":7.42},"colab_t4":{"speed":7.749,"batch":1,"j":8.27},"isambard_gh200":{"speed":81.6,"batch":16,"j":6.17},"kirpc541_rtx4000":{"speed":9.584,"batch":1,"j":7.55},"kirpc602":{"speed":21.44,"batch":1,"j":9.4},"zenith_mi355x":{"speed":190.9,"batch":16,"j":5.64}}},{"model":"instanseg","label":"InstanSeg","mode":"infer","dim":"2d","arch":"conv","shape":[512,512],"unit":"images/s","why":{"colab_tpu_v5e":"unsupported"},"dev":{"bmrc_a100_40gb":{"speed":29.52,"batch":64,"j":4.59},"bmrc_a100_80gb":{"speed":30.58,"batch":256,"j":4.61},"bmrc_gh200":{"speed":36.89,"batch":256,"j":8.48},"colab_t4":{"speed":10.38,"batch":16,"j":6.02},"isambard_gh200":{"speed":38.3,"batch":256,"j":5.84},"kirpc541_rtx4000":{"speed":14.68,"batch":32,"j":4.57},"kirpc602":{"speed":25.51,"batch":32,"j":6.7},"zenith_mi355x":{"speed":52.08,"batch":64,"j":8.7}}},{"model":"stardist","label":"StarDist","mode":"infer","dim":"2d","arch":"conv","shape":[256,256],"unit":"images/s","why":{},"dev":{"bmrc_a100_40gb":{"speed":1214.0,"batch":256,"j":0.203},"bmrc_a100_80gb":{"speed":1378.0,"batch":256,"j":0.21},"bmrc_gh200":{"speed":3129.0,"batch":256,"j":0.238},"colab_t4":{"speed":155.9,"batch":128,"j":0.429},"colab_tpu_v5e":{"speed":3568.0,"batch":128,"j":null},"isambard_gh200":{"speed":2721.0,"batch":128,"j":0.204},"kirpc541_rtx4000":{"speed":251.0,"batch":64,"j":0.35},"kirpc602":{"speed":515.8,"batch":128,"j":0.386},"zenith_mi355x":{"speed":3086.0,"batch":64,"j":0.409}}},{"model":"noise2void","label":"Noise2Void","mode":"infer","dim":"2d","arch":"conv","shape":[64,64],"unit":"images/s","why":{},"dev":{"bmrc_a100_40gb":{"speed":20100.0,"batch":4096,"j":0.0122},"bmrc_a100_80gb":{"speed":22720.0,"batch":8192,"j":0.0125},"bmrc_gh200":{"speed":49380.0,"batch":4096,"j":0.0151},"colab_t4":{"speed":2604.0,"batch":128,"j":0.0259},"colab_tpu_v5e":{"speed":73240.0,"batch":256,"j":null},"isambard_gh200":{"speed":44550.0,"batch":4096,"j":0.0123},"kirpc541_rtx4000":{"speed":3985.0,"batch":1024,"j":0.0221},"kirpc602":{"speed":8758.0,"batch":2048,"j":0.0225},"zenith_mi355x":{"speed":41820.0,"batch":256,"j":0.0261}}},{"model":"plantseg","label":"PlantSeg (3D)","mode":"infer","dim":"3d","arch":"conv","shape":[64,256,256],"unit":"volumes/s","why":{},"dev":{"bmrc_a100_40gb":{"speed":15.31,"batch":8,"j":16.1},"bmrc_a100_80gb":{"speed":18.22,"batch":16,"j":16.0},"bmrc_gh200":{"speed":44.41,"batch":32,"j":16.7},"colab_t4":{"speed":1.229,"batch":4,"j":53.6},"colab_tpu_v5e":{"speed":9.262,"batch":1,"j":null},"isambard_gh200":{"speed":38.4,"batch":16,"j":13.7},"kirpc541_rtx4000":{"speed":1.801,"batch":2,"j":51.0},"kirpc602":{"speed":6.832,"batch":4,"j":29.5},"zenith_mi355x":{"speed":36.71,"batch":64,"j":33.6}}},{"model":"microsam2_3d","label":"\u03bcSAM2 (3D)","mode":"infer","dim":"3d","arch":"transformer","shape":[32,512,512],"unit":"volumes/s","why":{"colab_t4":"out of memory","kirpc541_rtx4000":"out of memory","colab_tpu_v5e":"out of memory","kirpc602":"out of memory"},"dev":{"bmrc_a100_40gb":{"speed":0.1248,"batch":1,"j":1790.0},"bmrc_a100_80gb":{"speed":0.137,"batch":2,"j":1640.0},"bmrc_gh200":{"speed":0.2374,"batch":4,"j":2050.0},"isambard_gh200":{"speed":0.2345,"batch":2,"j":1560.0},"zenith_mi355x":{"speed":0.018,"batch":1,"j":18800.0}}},{"model":"noise2void","label":"Noise2Void","mode":"train","dim":"2d","arch":"conv","shape":[64,64],"unit":"images/s","why":{},"dev":{"bmrc_a100_40gb":{"speed":2625.0,"batch":2048,"j":0.061},"bmrc_a100_80gb":{"speed":2987.0,"batch":4096,"j":0.057},"bmrc_gh200":{"speed":3698.0,"batch":8192,"j":0.097},"colab_t4":{"speed":644.4,"batch":256,"j":0.0971},"colab_tpu_v5e":{"speed":1049.0,"batch":256,"j":null},"isambard_gh200":{"speed":3795.0,"batch":4096,"j":0.0682},"kirpc541_rtx4000":{"speed":987.2,"batch":256,"j":0.0801},"kirpc602":{"speed":1933.0,"batch":1024,"j":0.0937},"zenith_mi355x":{"speed":4439.0,"batch":128,"j":0.124}}},{"model":"plantseg","label":"PlantSeg (3D)","mode":"train","dim":"3d","arch":"conv","shape":[64,256,256],"unit":"volumes/s","why":{"kirpc541_rtx4000":"out of memory"},"dev":{"bmrc_a100_40gb":{"speed":4.812,"batch":4,"j":50.5},"bmrc_a100_80gb":{"speed":5.656,"batch":8,"j":51.0},"bmrc_gh200":{"speed":11.31,"batch":8,"j":59.6},"colab_t4":{"speed":0.3604,"batch":1,"j":184.0},"colab_tpu_v5e":{"speed":2.239,"batch":1,"j":null},"isambard_gh200":{"speed":10.72,"batch":8,"j":47.6},"kirpc602":{"speed":1.884,"batch":1,"j":103.0},"zenith_mi355x":{"speed":7.018,"batch":2,"j":118.0}}}]}</script>
+<script>
+// Pure ranking, so it can be tested without a page.
+function select(D, q) {
+  const tests = D.tests.filter(t => t.dim === q.dim && (q.task === "both" || t.mode === q.task) && (!q.arch || t.arch === q.arch) && (!q.model || t.model === q.model));
+  const pixels = q.n * q.xy * q.xy * (q.dim === "3d" ? q.z : 1);
+  const full = [], part = [];
+  for (const [id, d] of Object.entries(D.devices)) {
+    if ((q.mem && !(d.mem >= q.mem)) || (q.place && d.place !== q.place)) continue;
+    const runs = [], missing = [];
+    for (const t of tests) {
+      const r = t.dev[id], name = t.label + (t.mode === "train" ? " training" : "");
+      if (!r) { missing.push(name + ": " + (t.why[id] || "not measured")); continue; }
+      const items = Math.max(1, pixels / t.shape.reduce((a, b) => a * b, 1)) * (t.mode === "train" ? q.ep : 1);
+      const run = items / r.speed;
+      if (q.by === "j" && r.j === null) { missing.push(name + ": energy not measured"); continue; }
+      runs.push({run, total: run + d.wait, j: r.j === null ? null : r.j * items, batch: r.batch, name});
+    }
+    if (!runs.length) continue;
+    const score = Math.exp(runs.reduce((a, r) => a + Math.log(r[q.by]), 0) / runs.length);
+    (missing.length ? part : full).push({id, d, runs, missing, score});
+  }
+  full.sort((a, b) => a.score - b.score);
+  part.sort((a, b) => a.missing.length - b.missing.length || a.score - b.score);
+  return {tests, full, part};
+}
+const time = s => s < 1 ? "under 1 s" : s < 90 ? Math.round(s) + " s" : s < 5400 ? Math.round(s / 60) + " min" : s < 172800 ? (s / 3600).toFixed(1) + " h" : (s / 86400).toFixed(1) + " days";
+const watt = j => j < 1000 ? Math.round(j) + " J" : j < 3.6e6 ? (j / 3600).toPrecision(3) + " Wh" : (j / 3.6e6).toFixed(1) + " kWh";
+function range(v, f) {
+  v = v.filter(x => x !== null);
+  if (!v.length) return "not measured";
+  const a = f(Math.min(...v)), b = f(Math.max(...v));
+  return a === b ? a : a + " to " + b;
+}
+if (typeof document !== "undefined") {
+  const D = JSON.parse(document.getElementById("data").textContent), f = document.getElementById("f"), out = document.getElementById("out");
+  const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
+  const models = () => {
+    const old = f.model.value, seen = new Map();
+    D.tests.filter(t => t.dim === f.dim.value && (f.task.value === "both" || t.mode === f.task.value) && (!f.arch.value || t.arch === f.arch.value)).forEach(t => seen.set(t.model, t.label));
+    f.model.replaceChildren(new Option(seen.size ? "All tested models" : "None tested", ""), ...[...seen].map(([v, l]) => new Option(l, v)));
+    if (seen.has(old)) f.model.value = old;
+  };
+  const table = (rows, best) => {
+    const w = el("div", undefined, "wrap"), t = el("table"), h = el("tr");
+    ["Device", "Computing", "Queue (median)", "Energy", "Best batch size", "Notes"].forEach(x => h.append(el("th", x)));
+    t.append(h);
+    for (const r of rows) {
+      const tr = el("tr"), name = el("td", r.d.name);
+      if (best) { const b = el("div", undefined, "bar " + r.d.vendor); b.style.width = Math.max(2, 100 * best / r.score) + "%"; name.append(b); }
+      const queue = r.d.place === "workstation" ? "none" : r.d.jobs ? time(r.d.wait) : "not measured";
+      const notes = [...r.missing, ...(r.id === "colab_tpu_v5e" ? ["often no machine free"] : [])].join("; ");
+      tr.append(name, el("td", range(r.runs.map(x => x.run), time), "n"), el("td", queue, "n"), el("td", range(r.runs.map(x => x.j), watt), "n"),
+        el("td", range(r.runs.map(x => x.batch), String), "n"), el("td", notes));
+      t.append(tr);
+    }
+    w.append(t); return w;
+  };
+  const draw = () => {
+    f.dim.value === "3d" ? zl.hidden = false : zl.hidden = true;
+    el_.hidden = f.task.value === "infer";
+    nl.textContent = f.dim.value === "3d" ? "Number of volumes" : "Number of images";
+    const v = k => Math.max(1, Number(f[k].value) || 1);
+    const r = select(D, {dim: f.dim.value, task: f.task.value, arch: f.arch.value, model: f.model.value, n: v("n"), xy: v("xy"), z: v("z"), ep: v("ep"), by: f.by.value, mem: Number(f.mem.value), place: f.place.value});
+    out.replaceChildren();
+    if (!r.tests.length) { out.append(el("h2", "No tested model matches"), el("p", "We have not measured training of transformer models yet.")); return; }
+    if (r.full.length) {
+      out.append(el("h2", "Best match: " + r.full[0].d.name), table(r.full, r.full[0].score), el("p", "Longer bars are better for what you marked as most important.", "mute"));
+    } else out.append(el("h2", r.part.length ? "No device ran every selected model" : "No tested device matches"), el("p", "Try one model, less GPU memory, or another place."));
+    if (r.part.length) out.append(el("h2", "Runs only some of these models"), table(r.part));
+    if (r.tests.some(t => t.arch === "transformer")) out.append(el("p", f.dim.value === "2d"
+      ? "In 2D, the MI355X was about twice as fast as the best NVIDIA GPU on transformer models, but about equal or slower on StarDist and Noise2Void inference. The transformer models ran in 16-bit and those two in 32-bit, so number format may explain part of this."
+      : "μSAM2 (3D) has a transformer encoder but a 3D-convolution decoder. On the MI355X some of its operations fall back to slow routines, so its 2D transformer advantage does not carry over.", "mute"));
+    out.append(el("p", "Based on: " + r.tests.map(t => t.label + (t.mode === "train" ? " training" : " inference")).join(", ") + ".", "mute"));
+  };
+  const zl = document.getElementById("zl"), el_ = document.getElementById("el"), nl = document.getElementById("nl");
+  f.addEventListener("input", e => { if ([f.dim, f.task, f.arch].includes(e.target)) models(); draw(); });
+  f.addEventListener("submit", e => e.preventDefault());
+  models(); draw();
+}
+if (typeof module !== "undefined") module.exports = {select};
+</script>
+</body></html>
