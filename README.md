@@ -111,7 +111,7 @@ One GPU, with the batch size that gave the best speed on that device.
 
 - **2D transformer models run fastest on the MI355X:** about 1.8× the best GH200 for Cellpose and 2.2× for μSAM2. For the small convolutional networks StarDist and Noise2Void, inference on the MI355X is equal or slower (0.99× and 0.85×). The transformers ran in 16-bit and these two in 32-bit, so number format may explain part of the difference.
 - **3D models run fastest on the GH200.** For 3D μSAM2, AMD's library falls back to slow routines and the MI355X is about 13× slower.
-- **The TPU v5e is fastest for the small 2D networks:** about 1.5× the best GPU for Noise2Void inference and 14% ahead for StarDist. It cannot run Cellpose or InstanSeg, and has little room for 3D volumes.
+- **The TPU v5e is fastest for the small 2D networks:** about 1.5× the best GPU for Noise2Void inference and 14% ahead for StarDist. It cannot run Cellpose or InstanSeg, is very slow for μSAM2 (about 40 s per image), and has little room for 3D volumes.
 - **Larger batches help some models much more than others.** On the large GPUs Cellpose gains about 10%; PlantSeg, StarDist and Noise2Void gain several times over.
 - **The fastest device is not always the most efficient.** The A100s use the least energy per Cellpose image.
 
@@ -137,7 +137,7 @@ Energy is what each GPU's own counter reports. It leaves out the rest of the com
 | RTX A4500 20 GB | 8 | 16 | 64 | 256 | 4,096 | 4 | out of memory | 1,024 | 2 |
 | Quadro RTX 4000 8 GB | 4 | 8 | 32 | 128 | 1,024 | 2 | out of memory | 512 | out of memory |
 | T4 16 GB (Colab) | 8 | 16 | 64 | 128 | 2,048 | 4 | out of memory | 1,024 | 1 |
-| TPU v5e (Colab) | unsupported | not measured | unsupported | 512 | 16,384 | 2 | out of memory | 512 | 1 |
+| TPU v5e (Colab) | unsupported | 2 | unsupported | 512 | 16,384 | 2 | out of memory | 512 | 1 |
 <!-- /batch-table -->
 
 Batch sizes were doubled until memory ran out, a run failed, or the time limit was reached, so some devices could go higher.

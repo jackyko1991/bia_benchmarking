@@ -1,0 +1,44 @@
+ WARN Encountered 1 warning while parsing the manifest:
+  ⚠ the `[system-requirements]` table is deprecated in favor of virtual
+  │ packages on `platforms`
+    ╭─[/content/bia_benchmarking/pixi.toml:81:23]
+ 80 │ platforms = ["osx-arm64"]
+ 81 │ system-requirements = { macos = "14.0" }
+    ·                       ─────────┬────────
+    ·                                ╰── declare these on the `platforms` entries instead
+ 82 │ [feature.mps.pypi-dependencies]
+    ╰────
+  help: e.g. platforms = ["linux-64"]
+
+[bench] 2026-12-22T17:20:30+00:00 host=b648d3be74f3 job=local tag=smoke
+preflight: {'backend': 'cuda', 'gpu_name': 'Tesla T4', 'runtime_version': 'cuda-12.6', 'cuda_version': '12.6', 'torch_version': '2.14.1+cu126', 'arch': 'x86_64', 'gpu_mem_total_gb': 15.64, 'mem_metric': 'allocator_peak'}
+PASS  backend                        0.00s  Tesla T4 cuda-12.6
+PASS  op conv2d                      2.03s  6.20 ms  (66x CPU)
+PASS  op conv3d                      1.12s  15.23 ms  (20x CPU)
+PASS  op matmul                      0.64s  6.05 ms  (25x CPU)
+PASS  op matmul_fp16                 0.56s  0.97 ms  (138x CPU)
+/content/bia_benchmarking/.pixi/envs/cuda/lib/python3.11/site-packages/cellpose/dynamics.py:524: UserWarning: Sparse invariant checks are implicitly disabled. Memory errors (e.g. SEGFAULT) will occur when operating on a sparse tensor which violates the invariants, but checks incur performance overhead. To silence this warning, explicitly opt in or out. See `torch.sparse.check_sparse_tensor_invariants.__doc__` for guidance.  (Triggered internally at /__w/pytorch/pytorch/aten/src/ATen/Context.cpp:848.)
+  coo = torch.sparse_coo_tensor(pt, torch.ones(pt.shape[1], device=pt.device, dtype=torch.int),
+PASS  model cellpose                10.44s  512x512
+PASS  model stardist                 0.19s  256x256
+PASS  model noise2void               0.10s  64x64
+PASS  model plantseg                 1.25s  64x256x256
+PASS  model microsam2                5.46s  512x512
+[W1222 17:21:00.341810496 CUDACachingAllocator.cpp:3934] memory allocation failed with OOM on device 0 while trying to allocate 8589934592 bytes (free: 1723662336, total: 15637086208).
+[W1222 17:21:01.582367184 CUDACachingAllocator.cpp:3934] memory allocation failed with OOM on device 0 while trying to allocate 4294967296 bytes (free: 1264386048, total: 15637086208).
+[W1222 17:21:01.720738674 CUDACachingAllocator.cpp:3934] memory allocation failed with OOM on device 0 while trying to allocate 4294967296 bytes (free: 3411869696, total: 15637086208).
+FAIL  model microsam2_3d           OutOfMemoryError: CUDA out of memory. Tried to allocate 4.00 GiB. GPU 0 has a total capacity of 14.56 GiB of which 3.18 GiB is free. Including non-PyTorch memory, this process has 11.38 GiB memory in use. Of the allocated memory 10.24 GiB is allocated by PyTorch, and 1.01 GiB is reserved by PyTorch but unallocated. If reserved but unallocated memory is large try setting PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True to avoid fragmentation.  See documentation for Memory Management  (https://docs.pytorch.org/docs/stable/notes/cuda.html#optimizing-memory-usage-with-pytorch-cuda-alloc-conf)
+Traceback (most recent call last):
+  File "/content/bia_benchmarking/benchmarks/preflight.py", line 33, in check
+    detail = fn() or ""
+             ^^^^
+  File "/content/bia_benchmarking/benchmarks/preflight.py", line 127, in fwd
+    w.step(s)
+  File "/content/bia_benchmarking/benchmarks/workloads.py", line 256, in step
+    self.model(s["x"])
+torch.OutOfMemoryError: CUDA out of memory. Tried to allocate 4.00 GiB. GPU 0 has a total capacity of 14.56 GiB of which 3.18 GiB is free. Including non-PyTorch memory, this process has 11.38 GiB memory in use. Of the allocated memory 10.24 GiB is allocated by PyTorch, and 1.01 GiB is reserved by PyTorch but unallocated. If reserved but unallocated memory is large try setting PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True to avoid fragmentation.  See documentation for Memory Management  (https://docs.pytorch.org/docs/stable/notes/cuda.html#optimizing-memory-usage-with-pytorch-cuda-alloc-conf)
+/content/bia_benchmarking/.pixi/envs/cuda/lib/python3.11/site-packages/torch/jit/_serialization.py:176: FutureWarning: `torch.jit.load` is deprecated. Please switch to `torch.export`.
+  warnings.warn(
+PASS  model instanseg                1.44s  512x512
+PREFLIGHT FAILED: model microsam2_3d
+[bench] FAILED at line 34: tee "$OUT/preflight_smoke.log"
